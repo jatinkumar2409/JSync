@@ -1,34 +1,49 @@
 package com.example.jsync.koin
 
+import com.example.jsync.presentation.agent.AgentConversationViewModel
 import com.example.jsync.presentation.auth.AuthScreenViewModel
-import com.example.jsync.presentation.home.AskAiViewModel
-import com.example.jsync.presentation.home.MainViewModel
-import com.example.jsync.presentation.home.TaskCompletionsViewModel
-import com.example.jsync.presentation.home.TasksViewModel
+import com.example.jsync.presentation.personalTasks.PersonalTasksViewModel
+import com.example.jsync.presentation.personalTasks.TaskCompletionsViewModel
+import com.example.jsync.presentation.personalTasks.TasksViewModel
+import com.example.jsync.presentation.model.ModelDownloaderViewModel
 import com.example.jsync.presentation.settings.SettingsViewModel
 import org.koin.dsl.module
 
 val presentationModule = module {
     single {
-        AuthScreenViewModel(get() , get() , get())
-    }
-    single{
-        MainViewModel(get() , get() , get() , get() , get() , get())
-    }
-    single{
-        AskAiViewModel(get())
-    }
-    single{
-        TasksViewModel(
-            get() , get() , get() , get() , get()
-        )
-    }
-    single{
-        TaskCompletionsViewModel(
-            get() , get()
-        )
+        AuthScreenViewModel(get(), get(), get())
     }
     single {
-        SettingsViewModel(get() , get())
+        PersonalTasksViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
+    single {
+        TasksViewModel(get(), get(), get(), get(), get(), get(), get())
     }
+    single {
+        TaskCompletionsViewModel(get(), get(), get())
+    }
+    single {
+        SettingsViewModel(get(), get())
+    }
+    single {
+        ModelDownloaderViewModel(get())
+    }
+    single {
+        AgentConversationViewModel(get())
+    }
+    single {
+        com.example.jsync.presentation.rooms.myrooms.MyRoomsViewModel(get())
+    }
+    single {
+        com.example.jsync.presentation.rooms.newroom.NewRoomViewModel(get(), get(), get())
+    }
+    single {
+        com.example.jsync.presentation.rooms.roomTasks.TasksForRoomViewModel(get(), get(), get(), get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.presentation.rooms.roomTasks.TaskCompletionsForRoomViewModel(get(), get(), get())
+    }
+    single {
+        com.example.jsync.presentation.rooms.roomTasks.RoomTasksViewModel(get(), get(), get(), get())
+    }
+}

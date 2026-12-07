@@ -17,6 +17,7 @@ data class TaskEntity(
     val updatedAt : Long ,
     val belongsToDate : Long = System.currentTimeMillis() ,
     val expiryTime : Long? = null ,
+    val version : Long = 1L,
     val syncState : SYNC_STATE = SYNC_STATE.UNSYNCED
 )
 

@@ -1,36 +1,45 @@
-package com.example.jsync.presentation.home
+package com.example.jsync.presentation.personalTasks
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.toTaskCompletion
-import com.example.jsync.core.helpers.toTaskCompletionDto
 import com.example.jsync.data.models.TaskCompletionDTO
 import com.example.jsync.data.models.TaskDTO
-import com.example.jsync.data.models.WebsocketMessage
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletion
-import com.example.jsync.domain.tasks.repos.TaskCompletionRepo
-import com.example.jsync.domain.websockets.repo.WebSocketsRepo
+import com.example.jsync.domain.tasks.usecases.AddTaskCompletionUseCase
+import com.example.jsync.domain.tasks.usecases.DeleteTaskCompletionUseCase
+import com.example.jsync.domain.tasks.usecases.LoadTaskCompletionsUseCase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 class TaskCompletionsViewModel(
-   private val taskCompletionRepo: TaskCompletionRepo , private val webSocketsRepo: WebSocketsRepo
+    private val addTaskCompletionUseCase: AddTaskCompletionUseCase,
+    private val deleteTaskCompletionUseCase: DeleteTaskCompletionUseCase,
+    private val loadTaskCompletionsUseCase: LoadTaskCompletionsUseCase
 ) : ViewModel() {
+
+    private val _errorFlow = MutableSharedFlow<String>()
+    val errorFlow: SharedFlow<String> = _errorFlow.asSharedFlow()
+
     init {
         getAllTaskCompletions()
     }
+
     fun getAllTaskCompletions() {
         viewModelScope.launch(Dispatchers.IO) {
-            taskCompletionRepo.getAllTaskCompletions().collect { taskCompletions ->
+            loadTaskCompletionsUseCase.executeAll().collect { taskCompletions ->
                 Log.d("tasksTag", "All task completions are $taskCompletions")
             }
         }
     }
-    fun addTaskCompletion(taskDTO: TaskDTO, onError: (String) -> Unit) {
+
+    fun addTaskCompletion(taskDTO: TaskDTO) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val taskCompletionId = UUID.randomUUID().toString()
@@ -40,38 +49,24 @@ class TaskCompletionsViewModel(
                     completionDate = taskDTO.belongsToDate,
                     isDeleted = false
                 )
-                taskCompletionRepo.addTaskCompletion(
+                addTaskCompletionUseCase.execute(
                     taskCompletionDto.toTaskCompletion(
                         syncState = SYNC_STATE.TO_BE_CREATED
                     )
                 )
-                webSocketsRepo.sendTask(
-                    WebsocketMessage(
-                        type = "task_completion", taskCompletion = taskCompletionDto
-                    )
-                )
             } catch (e: Exception) {
-                onError(e.message.toString())
+                _errorFlow.emit(e.message ?: "Failed to add task completion")
             }
         }
     }
-    fun deleteTaskCompletion(taskCompletion: TaskCompletion, onError: (String) -> Unit) {
+
+    fun deleteTaskCompletion(taskCompletion: TaskCompletion) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                taskCompletionRepo.deleteTaskCompletion(
-                    taskCompletion
-                )
-                webSocketsRepo.sendTask(
-                    WebsocketMessage(
-                        type = "delete_task_completion",
-                        task = null,
-                        taskCompletion = taskCompletion.toTaskCompletionDto()
-                    )
-                )
+                deleteTaskCompletionUseCase.execute(taskCompletion)
             } catch (e: Exception) {
-                onError(e.message.toString())
+                _errorFlow.emit(e.message ?: "Failed to delete task completion")
             }
         }
-
     }
 }

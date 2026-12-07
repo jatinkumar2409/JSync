@@ -1,5 +1,6 @@
 package com.example.jsync.presentation.auth
 
+import android.util.Log
 import android.util.Patterns
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -200,12 +201,14 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
                 if (isValid) {
                     focusManager.clearFocus(true)
                     if(!networkStatus){
+                        Log.w("AuthScreen", "Network offline: Connect to internet first")
                         Toast.makeText(context, "Connect to internet first", Toast.LENGTH_SHORT).show()
                     }
                     else {
                         enabled = false
                         if (signUpState) {
                             viewModel.signUp(name, email, password, {
+                                Log.i("AuthScreen", "Account Created Successfully")
                                 Toast.makeText(
                                     context,
                                     "Account Created Successfully",
@@ -214,11 +217,13 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
                                 enabled = true
                                 navigateToHome()
                             }) {
+                                Log.e("AuthScreen", "SignUp error: $it")
                                 Toast.makeText(context, "Error:$it", Toast.LENGTH_SHORT).show()
                                 enabled = true
                             }
                         } else {
                             viewModel.signIn(email, password, {
+                                Log.i("AuthScreen", "Logged In Successfully")
                                 Toast.makeText(
                                     context,
                                     "Logged In Successfully",
@@ -227,6 +232,7 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
                                 enabled = true
                                navigateToHome()
                             }) {
+                                Log.e("AuthScreen", "SignIn error: $it")
                                 Toast.makeText(context, "Error:$it", Toast.LENGTH_SHORT).show()
                                 enabled = true
                             }

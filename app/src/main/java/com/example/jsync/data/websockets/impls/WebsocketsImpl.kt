@@ -4,6 +4,9 @@ import android.util.Log
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
+import com.example.jsync.data.models.ErrorMessage
+import com.example.jsync.data.models.PingMessage
+import com.example.jsync.data.models.PongMessage
 import com.example.jsync.data.models.TaskDTO
 import com.example.jsync.data.models.WebsocketMessage
 import com.example.jsync.domain.websockets.repo.WebSocketsRepo
@@ -47,12 +50,20 @@ class WebsocketsImpl(private val manageToken: manageToken ,
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val webscoketState_ = MutableStateFlow(WebsocketState.DISCONNECTED)
     override val websocketState = webscoketState_.asStateFlow()
-    private val _messages = MutableSharedFlow<WebsocketMessage>()
+    private val _messages = MutableSharedFlow<WebsocketMessage>(
+        extraBufferCapacity = 64
+    )
     override val messages = _messages
     private var lastSeenAt = 0L
     private var reconnectJob : Job? = null
-
     private var connectionJob : Job? = null
+
+    private val json = Json {
+        classDiscriminator = "type"
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+        explicitNulls = true
+    }
 
     override suspend fun connect(userId : String , onError: (String) -> Unit) {
         reconnectJob?.cancel()
@@ -78,25 +89,21 @@ class WebsocketsImpl(private val manageToken: manageToken ,
             try {
                 webscoketState_.value = WebsocketState.CONNECTING
                 val token = manageToken.getAccessToken()
-                Log.d("ws" , "running loop with token $token")
+                Log.d("websocket" , "Connecting loop with token $token")
                 if(token == null){
                     delay(2000)
                     continue
                 }
                 session?.close()
-                session = client.webSocketSession{
-                    url {
-                        protocol = URLProtocol.WS
-                        host = "192.168.230.241"
-                        port = 8000
-                        encodedPath = "/ws/tasks"
-                        header("Authorization" , "Bearer $token")
-                        parameter("token" , token)
-                        parameter("userId" , userId)
-
-                    }
+                session = client.webSocketSession(com.example.jsync.core.helpers.NetworkConfig.WS_URL) {
+                    header("Authorization" , "Bearer $token")
+                    header("ngrok-skip-browser-warning", "true")
+                    header("User-Agent", "JSyncApp")
+                    parameter("token" , token)
+                    parameter("userId" , userId)
                 }
                 webscoketState_.value = WebsocketState.CONNECTED
+                Log.i("websocket", "WebSocket connected successfully to ${com.example.jsync.core.helpers.NetworkConfig.BASE_URL}")
                 lastSeenAt = now()
                 coroutineScope {
                     val reader = launch { readLoop(onError)}
@@ -105,6 +112,7 @@ class WebsocketsImpl(private val manageToken: manageToken ,
 
             }
             catch (e : Exception){
+                Log.e("websocket", "manageConnection loop exception: ${e.message}", e)
                 markDisconnected()
                 delay(3000)
             }
@@ -114,28 +122,31 @@ class WebsocketsImpl(private val manageToken: manageToken ,
         try {
             for (frame in session!!.incoming){
                 when(frame){
-                    is  Frame.Text -> {
+                    is Frame.Text -> {
                         lastSeenAt = now()
                         val text = frame.readText()
-                        val message = Json.decodeFromString<WebsocketMessage>(text)
-                        if(message.type == "pong") continue
-                        Log.d("websocket" , "Receiving $message")
-                        _messages.emit(
-                            message
-                        )
-                        if(message.type == "error"){
-                            if (message.error == "TOKEN_EXPIRED"){
-                                tokenAuthenticator.rotateAccessToken()
-                                currentCoroutineContext().cancel()
-                                return
+                        Log.d("websocket", "Raw WebSocket frame text: $text")
+                        try {
+                            val message = json.decodeFromString<WebsocketMessage>(text)
+                            if(message is PongMessage) continue
+                            Log.d("websocket" , "Receiving parsed message: $message")
+                            _messages.emit(message)
+                            if(message is ErrorMessage){
+                                Log.e("websocket", "WebSocket error response received from server: ${message.error}")
+                                if (message.error == "TOKEN_EXPIRED"){
+                                    tokenAuthenticator.rotateAccessToken()
+                                    currentCoroutineContext().cancel()
+                                    return
+                                }
+                                onError(message.error)
                             }
-                            onError(
-                                message.error!!
-                            )
+                        } catch (e: Exception) {
+                            Log.e("websocket", "Failed to parse incoming WebSocket JSON frame: '$text'", e)
                         }
                     }
                     is Frame.Close -> {
                         val reason = frame.readReason()
+                        Log.w("websocket", "WebSocket Close frame received: code=${reason?.code}, reason=${reason?.message}")
                         if(reason?.code == 1008.toShort()){
                             tokenAuthenticator.rotateAccessToken()
                             currentCoroutineContext().cancel()
@@ -148,7 +159,7 @@ class WebsocketsImpl(private val manageToken: manageToken ,
         }
         catch (e : Exception){
             val reason = session?.closeReason?.await()
-            Log.d("tag" , "close reason is ${reason?.code}")
+            Log.e("websocket" , "Exception in readLoop: ${e.message}, closeReason code=${reason?.code}, message=${reason?.message}", e)
             if(reason?.code == 1008.toShort()){
                 tokenAuthenticator.rotateAccessToken()
                 currentCoroutineContext().cancel()
@@ -175,7 +186,7 @@ class WebsocketsImpl(private val manageToken: manageToken ,
                 }
             }
             try {
-               session?.send(Frame.Text(Json.encodeToString(WebsocketMessage(type = "ping" , task = null))))
+               session?.send(Frame.Text(json.encodeToString<WebsocketMessage>(PingMessage)))
             }
             catch (e : Exception){
                 throw e
@@ -185,18 +196,16 @@ class WebsocketsImpl(private val manageToken: manageToken ,
 
     override suspend fun sendTask(message : WebsocketMessage) {
         Log.d("websocket" , "Sending message $message")
-        val json = Json {
-            encodeDefaults = true
-            explicitNulls = true
-        }
         val jsonString = json.encodeToString(message)
         try {
             if(session == null) return
             if(websocketState.value == WebsocketState.DISCONNECTED) return
             if(websocketState.value == WebsocketState.CONNECTING) delay(2000);
+               Log.d("websocket" , "Sending message $jsonString")
                 session?.send(Frame.Text(jsonString))
 
         }catch (e : Exception){
+            Log.d("websocket" , "Error is ${e.message}")
             markDisconnected()
             throw e
         }

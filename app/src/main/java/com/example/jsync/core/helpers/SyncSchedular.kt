@@ -26,4 +26,21 @@ class SyncSchedular(private val context : Context) {
             "sync_tasks" , ExistingWorkPolicy.KEEP , request
         )
     }
+
+    fun enqueueSyncForRooms() {
+        val request = OneTimeWorkRequestBuilder<SyncWorkerForRoomTasks>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(
+                        NetworkType.CONNECTED
+                    ).build()
+            )
+            .setBackoffCriteria(
+                BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sync_room_tasks", ExistingWorkPolicy.KEEP, request
+        )
+    }
 }

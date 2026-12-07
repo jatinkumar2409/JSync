@@ -10,5 +10,6 @@ data class TaskCompletion(
     val id : String,
     val taskId : String ,
     val completionDate : Long ,
+    val version : Long = 1L ,
     val syncState : SYNC_STATE
 )

@@ -4,11 +4,8 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Upsert
-import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskEntity
 import kotlinx.coroutines.flow.Flow
-import okhttp3.internal.concurrent.Task
-
 
 @Dao
 interface TaskDao {
@@ -16,39 +13,30 @@ interface TaskDao {
     suspend fun upsertTask(task: TaskEntity)
 
     @Delete
-    suspend fun deleteTask(task : TaskEntity)
+    suspend fun deleteTask(task: TaskEntity)
 
     @Query("SELECT * FROM tasks")
-    fun getAllTasks() : Flow<List<TaskEntity>>
+    fun getAllTasks(): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
+    suspend fun getTaskById(id: String): TaskEntity?
 
     @Query("SELECT * FROM tasks WHERE userId = :userId AND syncState != 'TO_BE_DELETED' ORDER BY priority DESC")
-    fun getDisplayableTasks(userId: String) : Flow<List<TaskEntity>>
+    fun getDisplayableTasks(userId: String): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE userId = :userId AND syncState != 'SYNCED' ORDER BY updatedAt ASC")
-   suspend fun getPendingTasks(userId: String) : List<TaskEntity>
+    @Query("SELECT * FROM tasks WHERE userId = :userId AND syncState != 'SYNCED' ORDER BY version ASC")
+    suspend fun getPendingTasks(userId: String): List<TaskEntity>
 
     @Query("""
         UPDATE tasks 
         SET syncState = 'SYNCED'
-        WHERE id = :id AND userId = :userId AND updatedAt = :expectedUpdatedAt 
+        WHERE id = :id AND userId = :userId AND version = :expectedVersion 
     """)
     suspend fun markSyncedIfUnchanged(
         id: String,
-        userId: String ,
-        expectedUpdatedAt: Long
-    )
-
-    @Query("""
-        UPDATE tasks
-        SET syncState = :syncState
-        WHERE id = :id AND userId = :userId AND syncState = :fromState
-        """)
-    suspend fun updateStateIfUnchanged(
-        id: String,
         userId: String,
-        fromState: SYNC_STATE,
-        syncState: SYNC_STATE = SYNC_STATE.SYNCING
-    ) : Int
+        expectedVersion: Long
+    )
 
     @Query("""
         SELECT * FROM tasks WHERE userId = :userId AND syncState != 'TO_BE_DELETED' 
@@ -65,8 +53,7 @@ interface TaskDao {
     fun getTasksByDate(
         userId: String,
         startOfDay: Long,
-        endOfDay: Long ,
-        currentTime : Long = System.currentTimeMillis()
+        endOfDay: Long,
+        currentTime: Long = System.currentTimeMillis()
     ): Flow<List<TaskEntity>>
-
 }

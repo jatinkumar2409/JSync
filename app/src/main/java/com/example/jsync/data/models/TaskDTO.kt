@@ -14,6 +14,7 @@ data class TaskDTO(
     val tags : String ,
     val updatedAt : Long = 0L ,
     val belongsToDate : Long = 0L,
+    val version : Long = 1L,
     val expiryTime : Long? = null ,
     val isDeleted : Boolean = false
 )

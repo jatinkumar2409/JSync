@@ -328,6 +328,7 @@ fun AddTaskModal(
                 Button(
                     onClick = {
                         if(taskName.trim().isEmpty()){
+                            Log.w("AddTaskModal", "Task Name is empty")
                             Toast.makeText(context, "Task Name is empty", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
