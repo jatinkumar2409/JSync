@@ -23,7 +23,7 @@ class LoadTaskCompletionsForRoomServerUseCase(
                 Log.d("LoadTaskCompForRoomUC", "Received ${completionList.size} room task completions from server")
                 completionList.forEach { completionDto ->
                     if (completionDto.isDeleted) {
-                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(completionDto.id)
+                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(completionDto.taskForRoomId)
                     } else {
                         val entity = completionDto.toTaskCompletionForRoom(syncState = SYNC_STATE.SYNCED)
                         taskCompletionForRoomDao.upsertTaskCompletionForRoom(entity)

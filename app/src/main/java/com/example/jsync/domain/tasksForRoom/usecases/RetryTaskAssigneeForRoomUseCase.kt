@@ -16,7 +16,7 @@ class RetryTaskAssigneeForRoomUseCase(
 ) {
     suspend fun execute(assignee: TaskAssigneeForRoom) {
         val dto = assignee.toTaskForRoomAssigneeDto()
-        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
+        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
             if (assignee.syncState == SYNC_STATE.TO_BE_DELETED) {
                 repo.removeTaskAssignment(
                     roomId = assignee.taskRoomId,
@@ -31,14 +31,19 @@ class RetryTaskAssigneeForRoomUseCase(
         if (result.isSuccess) {
             if (assignee.syncState == SYNC_STATE.TO_BE_DELETED) {
                 dao.deleteAssignee(assignee)
-                Log.d("RetryAssigneeForRoomUC", "Deleted task assignee ${assignee.id} from local Room DB")
+                Log.d("RetryAssigneeForRoomUC", "Deleted task assignee ${assignee.assigneeId} from local Room DB")
             } else {
-                dao.markSyncedIfUnchanged(id = assignee.id, expectedVersion = assignee.version)
-                Log.d("RetryAssigneeForRoomUC", "Marked task assignee ${assignee.id} as SYNCED in local Room DB")
+                dao.markSyncedIfUnchanged(
+                    taskRoomId = assignee.taskRoomId,
+                taskForRoomId = assignee.taskForRoomId,
+                assigneeId = assignee.assigneeId,
+                expectedVersion = assignee.version
+                )
+                Log.d("RetryAssigneeForRoomUC", "Marked task assignee ${assignee.assigneeId} as SYNCED in local Room DB")
             }
         } else {
-            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task assignee ${assignee.id}")
-            Log.e("RetryAssigneeForRoomUC", "Retry failed for assignee ${assignee.id}: ${error.message}")
+            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task assignee ${assignee.assigneeId}")
+            Log.e("RetryAssigneeForRoomUC", "Retry failed for assignee ${assignee.assigneeId}: ${error.message}")
             throw error
         }
     }

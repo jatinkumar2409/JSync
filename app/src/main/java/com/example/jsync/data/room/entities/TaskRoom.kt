@@ -1,9 +1,13 @@
 package com.example.jsync.data.room.entities
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "taskRooms")
+@Entity(
+    tableName = "taskRooms",
+    indices = [Index(value = ["id"], unique = true)]
+)
 data class TaskRoom(
     @PrimaryKey(autoGenerate = false)
     val id: String,

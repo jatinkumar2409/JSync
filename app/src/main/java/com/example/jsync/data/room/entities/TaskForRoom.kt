@@ -15,13 +15,17 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["taskRoomId"])]
+    indices = [
+        Index(value = ["id"], unique = true),
+        Index(value = ["taskRoomId"])
+    ]
 )
 data class TaskForRoom(
     @PrimaryKey(autoGenerate = false)
     val id: String,
     val taskRoomId: String,
     val taskName: String,
+    val context: String = "",
     val creatorId: String,
     val dueAt: Long? = null,
     val type: Int,

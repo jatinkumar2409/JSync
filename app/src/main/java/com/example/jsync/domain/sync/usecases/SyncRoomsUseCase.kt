@@ -4,18 +4,23 @@ import android.util.Log
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.prefDatastore
+import com.example.jsync.core.helpers.toRoomUser
 import com.example.jsync.core.helpers.toTaskAssigneeForRoom
 import com.example.jsync.core.helpers.toTaskCompletionForRoom
 import com.example.jsync.core.helpers.toTaskForRoom
 import com.example.jsync.core.helpers.toTaskRoom
+import com.example.jsync.core.helpers.toTaskRoomMember
+import com.example.jsync.core.helpers.toTaskRoomSettings
 import com.example.jsync.data.models.RoomSyncDataDTO
+import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
 import com.example.jsync.data.room.Daos.TaskRoomDao
+import com.example.jsync.data.room.Daos.TaskRoomMemberDao
+import com.example.jsync.data.room.Daos.TaskRoomSettingsDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.domain.sync.repos.SyncRepository
-import kotlinx.coroutines.flow.first
 
 class SyncRoomsUseCase(
     private val syncRepository: SyncRepository,
@@ -23,12 +28,17 @@ class SyncRoomsUseCase(
     private val taskForRoomDao: TaskForRoomDao,
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
+    private val taskRoomMemberDao: TaskRoomMemberDao,
+    private val roomUserDao: RoomUserDao,
+    private val taskRoomSettingsDao: TaskRoomSettingsDao,
     private val prefDatastore: prefDatastore,
     private val tokenAuthenticator: TokenAuthenticator
 ) {
-    suspend fun execute(onError: (String) -> Unit = {}): Result<RoomSyncDataDTO> {
+    suspend fun execute(
+        sinceSeq: Long,
+        onError: (String) -> Unit = {}
+    ): Result<RoomSyncDataDTO> {
         return try {
-            val sinceSeq = prefDatastore.seq.first()
             Log.d("SyncRoomsUseCase", "Starting syncRooms with sinceSeq=$sinceSeq")
 
             val syncResult = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
@@ -40,10 +50,14 @@ class SyncRoomsUseCase(
                 data.rooms.forEach { remoteRoomDto ->
                     if (remoteRoomDto.isDeleted) {
                         taskRoomDao.deleteTaskRoomById(remoteRoomDto.id)
+                        taskRoomSettingsDao.deleteSettingsByRoomId(remoteRoomDto.id)
                     } else {
                         val localRoom = taskRoomDao.getTaskRoomById(remoteRoomDto.id)
                         if (localRoom == null || remoteRoomDto.version >= localRoom.version) {
                             taskRoomDao.upsertTaskRoom(remoteRoomDto.toTaskRoom(SYNC_STATE.SYNCED))
+                            remoteRoomDto.settings?.let { settingsDto ->
+                                taskRoomSettingsDao.upsertSettings(settingsDto.toTaskRoomSettings(taskRoomId = remoteRoomDto.id, syncState = SYNC_STATE.SYNCED))
+                            }
                         }
                     }
                 }
@@ -63,9 +77,9 @@ class SyncRoomsUseCase(
                 // Process Task Completions for Rooms
                 data.taskCompletionsForRoom.forEach { remoteCompletionDto ->
                     if (remoteCompletionDto.isDeleted) {
-                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(remoteCompletionDto.id)
+                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
                     } else {
-                        val localCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(remoteCompletionDto.id)
+                        val localCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
                         if (localCompletion == null || remoteCompletionDto.version >= localCompletion.version) {
                             taskCompletionForRoomDao.upsertTaskCompletionForRoom(remoteCompletionDto.toTaskCompletionForRoom(SYNC_STATE.SYNCED))
                         }
@@ -74,16 +88,28 @@ class SyncRoomsUseCase(
 
                 // Process Task Assignments for Rooms
                 data.taskAssignments.forEach { remoteAssigneeDto ->
-                    val localAssignee = taskAssigneeForRoomDao.getAssigneeById(remoteAssigneeDto.id)
+                    val localAssignee = taskAssigneeForRoomDao.getAssignee(remoteAssigneeDto.taskRoomId, remoteAssigneeDto.taskForRoomId, remoteAssigneeDto.assigneeId)
                     if (localAssignee == null || remoteAssigneeDto.version >= localAssignee.version) {
                         taskAssigneeForRoomDao.upsertAssignee(remoteAssigneeDto.toTaskAssigneeForRoom(SYNC_STATE.SYNCED))
                     }
                 }
 
-                // Update max sequence in DataStore
-                if (data.maxSeq > sinceSeq) {
-                    prefDatastore.saveSeq(data.maxSeq)
-                    Log.d("SyncRoomsUseCase", "Updated DataStore seq to ${data.maxSeq}")
+                // Process Room Members & User Profiles
+                data.roomMembers.forEach { memberItem ->
+                    val remoteMemberDto = memberItem.roomMemberInfo
+                    if (remoteMemberDto.removedOn != null) {
+                        taskRoomMemberDao.deleteMemberByIds(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
+                    } else {
+                        val localMember = taskRoomMemberDao.getMember(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
+                        if (localMember == null || remoteMemberDto.version >= localMember.version) {
+                            taskRoomMemberDao.upsertMember(remoteMemberDto.toTaskRoomMember(SYNC_STATE.SYNCED))
+                        }
+                    }
+
+                    // Upsert user profile into roomUserDao if user_info is provided
+                    memberItem.userInfo?.let { userSchema ->
+                        roomUserDao.upsertUser(userSchema.toRoomUser(SYNC_STATE.SYNCED))
+                    }
                 }
             }.onFailure { error ->
                 Log.e("SyncRoomsUseCase", "Failed to sync room data: ${error.message}", error)

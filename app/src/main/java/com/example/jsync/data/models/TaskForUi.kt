@@ -5,12 +5,13 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 data class TaskForUi(
-    val id : String ,
-    val taskName : String ,
-    val dueAt : Long? = null ,
-    val type : Int ,
-    val priority : Int ,
-    val hasDone : Boolean ,
-    val tags : String ,
-    val syncState : SYNC_STATE = SYNC_STATE.SYNCED
+    val id: String,
+    val taskName: String,
+    val context: String = "",
+    val dueAt: Long? = null,
+    val type: Int,
+    val priority: Int,
+    val hasDone: Boolean,
+    val tags: String,
+    val syncState: SYNC_STATE = SYNC_STATE.SYNCED
 )

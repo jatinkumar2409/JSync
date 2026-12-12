@@ -21,7 +21,6 @@ object GetClient {
         }
         install(DefaultRequest) {
             url(NetworkConfig.BASE_URL)
-            header("ngrok-skip-browser-warning", "true")
             header("User-Agent", "JSyncApp")
         }
 

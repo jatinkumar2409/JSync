@@ -23,6 +23,10 @@ class SyncRepoImpl(
     )
 
     override suspend fun syncPersonalTask(sinceSeq: Long): Result<PersonalSyncDataDTO> {
+        if (!manageToken.hasActiveSession()) {
+            Log.d("SyncRepoImpl", "Skipping personal sync: No active session")
+            return Result.failure(Exception("No active session tokens"))
+        }
         return try {
             val token = manageToken.getAccessToken() ?: ""
             val url = if (sinceSeq > 0L) "/sync_personal_data?since_seq=$sinceSeq" else "/sync_personal_data"
@@ -42,6 +46,10 @@ class SyncRepoImpl(
     }
 
     override suspend fun syncRooms(sinceSeq: Long): Result<RoomSyncDataDTO> {
+        if (!manageToken.hasActiveSession()) {
+            Log.d("SyncRepoImpl", "Skipping room sync: No active session")
+            return Result.failure(Exception("No active session tokens"))
+        }
         return try {
             val token = manageToken.getAccessToken() ?: ""
             val url = if (sinceSeq > 0L) "/sync_room_data?since_seq=$sinceSeq" else "/sync_room_data"

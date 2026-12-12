@@ -5,7 +5,9 @@ import com.example.jsync.core.helpers.GetClient
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
+import com.example.jsync.data.models.AddTaskRoomDTO
 import com.example.jsync.data.models.ErrorResponse
+import com.example.jsync.data.models.JoinRoomsResponseDTO
 import com.example.jsync.data.models.JoinTaskRoomDTO
 import com.example.jsync.data.models.TaskRoomDTO
 import com.example.jsync.domain.rooms.repos.RoomsRepository
@@ -50,13 +52,13 @@ class RoomsRepoImplementation(
         }
     }
 
-    override suspend fun createRoom(taskRoomDTO: TaskRoomDTO): Result<Boolean> {
+    override suspend fun createRoom(addTaskRoomDTO: AddTaskRoomDTO): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
             if (token.trim().isEmpty()) return Result.failure(Exception("Token is empty"))
             val response = client.post("/add_task_room") {
                 header("Authorization", "Bearer $token")
-                setBody(taskRoomDTO)
+                setBody(addTaskRoomDTO)
                 contentType(ContentType.Application.Json)
             }
             if (response.status.isSuccess()) {
@@ -71,7 +73,7 @@ class RoomsRepoImplementation(
         }
     }
 
-    override suspend fun joinRoom(joinTaskRoomDTO: JoinTaskRoomDTO): Result<Boolean> {
+    override suspend fun joinRoom(joinTaskRoomDTO: JoinTaskRoomDTO): Result<JoinRoomsResponseDTO> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
             if (token.trim().isEmpty()) return Result.failure(Exception("Token is empty"))
@@ -81,7 +83,7 @@ class RoomsRepoImplementation(
                 contentType(ContentType.Application.Json)
             }
             if (response.status.isSuccess()) {
-                Result.success(true)
+                Result.success(response.body<JoinRoomsResponseDTO>())
             } else {
                 val errorBody = response.body<ErrorResponse>()
                 Result.failure(Exception(errorBody.detail))

@@ -6,14 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.prefDatastore
-import com.example.jsync.core.helpers.timeHelper
-import com.example.jsync.core.helpers.toTaskCompletion
 import com.example.jsync.core.helpers.toTaskDto
 import com.example.jsync.core.helpers.toTaskEntity
 import com.example.jsync.core.helpers.toTaskForUi
-import com.example.jsync.data.models.*
+import com.example.jsync.data.models.TaskDTO
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskEntity
+import com.example.jsync.data.websockets.impls.WebSocketSyncManager
 import com.example.jsync.domain.tasks.repos.MainRepository
 import com.example.jsync.domain.tasks.repos.TaskCompletionRepo
 import com.example.jsync.domain.tasks.usecases.GetTasksOfDateUseCase
@@ -48,8 +47,9 @@ class PersonalTasksViewModel(
     private val getTasksOfDateUseCase: GetTasksOfDateUseCase,
     private val loadTaskCompletionsServerUseCase: LoadTaskCompletionsServerUseCase,
     private val loadTaskCompletionsUseCase: LoadTaskCompletionsUseCase,
-    private val loadRoomsFromServerUseCase: com.example.jsync.domain.rooms.usecases.LoadRoomsFromServerUseCase
+    private val webSocketSyncManager: WebSocketSyncManager
 ) : ViewModel() {
+
     private val _networkStatus = MutableStateFlow(false)
     val networkStatus = _networkStatus.asStateFlow()
     val websocketState = webSocketsRepo.websocketState
@@ -171,75 +171,8 @@ class PersonalTasksViewModel(
 
     fun getNewTasks() {
         viewModelScope.launch(Dispatchers.IO) {
-            webSocketsRepo.messages.collect { message ->
-                Log.d("WebsocketSync", "MainViewModel received WebSocket message: $message")
-                when (message) {
-                    is TaskMessage -> {
-                        val task = message.task
-                        Log.i("WebsocketSync", "Received task from WS -> ID: ${task.id}, Name: '${task.taskName}', UserId: '${task.userId}', BelongsToDate: ${task.belongsToDate} (${timeHelper.formatDate(task.belongsToDate)}), Version: ${task.version}")
-                        mainRepo.upsertSyncedTask(task.toTaskEntity())
-                        Log.d("WebsocketSync", "Upserted synced task ${task.id} into Room DB")
-                        val _tags = task.tags.split(",")
-                        tags.forEach { it ->
-                            if (it !in tags) tags.add(it)
-                        }
-                    }
-                    is UpdateTaskMessage -> {
-                        val task = message.task
-                        Log.i("WebsocketSync", "Received update_task from WS -> ID: ${task.id}, Name: '${task.taskName}', Version: ${task.version}")
-                        mainRepo.upsertSyncedTask(task.toTaskEntity())
-                        Log.d("WebsocketSync", "Upserted synced updated task ${task.id} into Room DB")
-                    }
-                    is DeleteTaskMessage -> {
-                        Log.i("WebsocketSync", "Received delete_task from WS -> ID: ${message.task.id}")
-                        mainRepo.deleteSyncedTask(message.task.toTaskEntity())
-                    }
-                    is TaskCompletionMessage -> {
-                        val taskCompletion = message.taskCompletion
-                        Log.i("WebsocketSync", "Received task_completion from WS -> ID: ${taskCompletion.id}")
-                        taskCompletionRepo.upsertSyncedTaskCompletion(
-                            taskCompletion.toTaskCompletion(SYNC_STATE.SYNCED)
-                        )
-                    }
-                    is DeleteTaskCompletionMessage -> {
-                        val taskCompletion = message.taskCompletion
-                        Log.i("WebsocketSync", "Received delete_task_completion from WS -> ID: ${taskCompletion.id}")
-                        taskCompletionRepo.deleteSyncedTaskCompletion(taskCompletion.toTaskCompletion())
-                    }
-                    is ErrorForTaskMessage -> {
-                        message.error?.let { err ->
-                            if (!err.lowercase().contains("stale")) viewModelScope.launch { _errorFlow.emit(err) }
-                        }
-                        message.task?.let { mainRepo.upsertSyncedTask(it.toTaskEntity(SYNC_STATE.TO_BE_CREATED)) }
-                    }
-                    is ErrorForUpdateTaskMessage -> {
-                        message.error?.let { err ->
-                            if (!err.lowercase().contains("stale")) viewModelScope.launch { _errorFlow.emit(err) }
-                        }
-                        message.task?.let { mainRepo.upsertSyncedTask(it.toTaskEntity(SYNC_STATE.TO_BE_UPDATED)) }
-                    }
-                    is ErrorForDeleteTaskMessage -> {
-                        message.error?.let { err ->
-                            if (!err.lowercase().contains("stale")) viewModelScope.launch { _errorFlow.emit(err) }
-                        }
-                        message.task?.let { mainRepo.upsertSyncedTask(it.toTaskEntity(SYNC_STATE.TO_BE_DELETED)) }
-                    }
-                    is ErrorMessage -> {
-                        viewModelScope.launch { _errorFlow.emit(message.error) }
-                    }
-                    is AddTaskForRoomMessage -> {
-                        mainRepo.upsertSyncedTask(message.task.toTaskEntity())
-                    }
-                    is UpdateTaskForRoomMessage -> {
-                        mainRepo.upsertSyncedTask(message.task.toTaskEntity())
-                    }
-                    is AddMemberToRoomMessage, is RemoveMemberFromRoomMessage, is UpdateRoomMessage,
-                    is DeleteTaskForRoomMessage, is AddTaskCompletionForRoomMessage, is DeleteTaskCompletionForRoomMessage,
-                    is AssignTaskMessage, is UnassignTaskMessage, is JoinMemberMessage, is RemoveMemberMessage -> {
-                        Log.d("WebsocketSync", "Room event received: $message")
-                    }
-                    is PingMessage, PongMessage, is ErrorForTaskCompletionMessage -> {}
-                }
+            webSocketSyncManager.errorEvents.collect { err ->
+                _errorFlow.emit(err)
             }
         }
     }

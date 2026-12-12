@@ -57,6 +57,15 @@ val dataModule = module {
     single {
         get<JSyncDatabase>().taskAssigneeForRoomDao()
     }
+    single {
+        get<JSyncDatabase>().taskRoomMemberDao()
+    }
+    single {
+        get<JSyncDatabase>().roomUserDao()
+    }
+    single {
+        get<JSyncDatabase>().taskRoomSettingsDao()
+    }
     single<MainRepository>{
         MainRepoImplementation(
             get() , get() , get() , get(), get() , get()
@@ -87,5 +96,12 @@ val dataModule = module {
     }
     single<com.example.jsync.domain.sync.repos.SyncRepository> {
         com.example.jsync.data.sync.impls.SyncRepoImpl(get())
+    }
+    single(createdAtStart = true) {
+        com.example.jsync.data.websockets.impls.WebSocketSyncManager(
+            get(), get(), get(), get(), get(), get(), get()
+        ).apply {
+            startListening()
+        }
     }
 }

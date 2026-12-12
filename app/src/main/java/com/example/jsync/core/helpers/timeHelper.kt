@@ -39,6 +39,12 @@ object timeHelper {
         return formatter.format(Date(millis))
     }
 
+    fun formatTime(timestamp: Long): String {
+        val formatter = SimpleDateFormat("hh:mm a", Locale.getDefault())
+        formatter.timeZone = TimeZone.getDefault()
+        return formatter.format(Date(timestamp))
+    }
+
     @RequiresApi(Build.VERSION_CODES.O)
     fun formatTimeStampToTime(timestamp: Long): String {
         val localTime = java.time.Instant.ofEpochMilli(timestamp)

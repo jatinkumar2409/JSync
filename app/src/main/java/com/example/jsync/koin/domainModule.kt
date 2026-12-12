@@ -26,6 +26,9 @@ val domainModule = module {
         SignUpUseCase(get(), get(), get())
     }
     single {
+        com.example.jsync.domain.auth.usecases.LogOutUseCase(get(), get(), get(), get())
+    }
+    single {
         LoadTasksUseCase(get())
     }
     single {
@@ -74,10 +77,13 @@ val domainModule = module {
         com.example.jsync.domain.rooms.usecases.LoadRoomsFromServerUseCase(get(), get(), get())
     }
     single {
-        com.example.jsync.domain.rooms.usecases.AddRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.rooms.usecases.AddRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.rooms.usecases.JoinRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.rooms.usecases.JoinRoomUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.rooms.usecases.JoinMemberInRoomUseCase(get(), get())
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.RetryTaskForRoomUseCase(get(), get(), get())
@@ -89,25 +95,25 @@ val domainModule = module {
         com.example.jsync.domain.tasksForRoom.usecases.RetryTaskAssigneeForRoomUseCase(get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.AddTaskCompletionForRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.AddTaskCompletionForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskCompletionForRoomUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskCompletionForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.AssignUserToTaskUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.AssignUserToTaskUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.RemoveTaskAssignmentUseCase(get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.RemoveTaskAssignmentUseCase(get(), get(), get(), get())
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.GetTasksForRoomUseCase(get())
@@ -128,6 +134,8 @@ val domainModule = module {
         com.example.jsync.domain.sync.usecases.SyncPersonalTasksUseCase(get(), get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.sync.usecases.SyncRoomsUseCase(get(), get(), get(), get(), get(), get(), get())
+        com.example.jsync.domain.sync.usecases.SyncRoomsUseCase(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
     }
 }

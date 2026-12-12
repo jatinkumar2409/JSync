@@ -8,7 +8,7 @@ import com.example.jsync.data.models.TaskRoomMemberDTO
 interface TaskForRoomRepository {
     suspend fun addTaskForRoom(taskForRoomDTO: TaskForRoomDTO): Result<Boolean>
     suspend fun updateTaskForRoom(taskForRoomDTO: TaskForRoomDTO): Result<Boolean>
-    suspend fun deleteTaskForRoom(taskForRoomId: String, version: Long): Result<Boolean>
+    suspend fun deleteTaskForRoom(roomId: String, taskForRoomId: String, version: Long): Result<Boolean>
     suspend fun getTasksForRoom(roomId: String): Result<List<TaskForRoomDTO>>
     suspend fun loadTasksForRoomByDate(roomId: String, startOfDay: Long, endOfDay: Long): Result<List<TaskForRoomDTO>>
 

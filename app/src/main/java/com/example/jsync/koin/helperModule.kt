@@ -50,4 +50,7 @@ val helperModule = module {
             dataStore = get()
         )
     }
+    single {
+        com.example.jsync.core.tools.TaskRoomTools(get())
+    }
 }

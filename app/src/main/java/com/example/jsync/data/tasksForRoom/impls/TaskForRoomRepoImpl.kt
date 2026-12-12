@@ -70,10 +70,10 @@ class TaskForRoomRepoImpl(
         }
     }
 
-    override suspend fun deleteTaskForRoom(taskForRoomId: String, version: Long): Result<Boolean> {
+    override suspend fun deleteTaskForRoom(roomId: String, taskForRoomId: String, version: Long): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
-            val response = client.delete("/delete_task_for_room?task_for_room_id=$taskForRoomId&version=$version") {
+            val response = client.delete("/delete_task_for_room?room_id=$roomId&task_for_room_id=$taskForRoomId&version=$version") {
                 header("Authorization", "Bearer $token")
             }
             if (response.status.isSuccess()) {

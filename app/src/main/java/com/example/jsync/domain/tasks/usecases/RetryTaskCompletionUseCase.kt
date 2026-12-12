@@ -15,10 +15,10 @@ class RetryTaskCompletionUseCase(
 ) {
     suspend fun execute(taskCompletion: TaskCompletion) {
         try {
-            Log.d("RetryTaskCompletionUC", "Executing HTTP REST request for task completion: ${taskCompletion.id}")
+            Log.d("RetryTaskCompletionUC", "Executing HTTP REST request for task completion: ${taskCompletion.taskId}")
             val dto = taskCompletion.toTaskCompletionDto()
             val result = if (taskCompletion.syncState == SYNC_STATE.TO_BE_DELETED) {
-                taskCompletionRepo.deleteTaskCompletionToServer(taskCompletion.id)
+                taskCompletionRepo.deleteTaskCompletionToServer(taskCompletion.taskId)
             } else {
                 taskCompletionRepo.addTaskCompletionToServer(dto)
             }
@@ -26,21 +26,21 @@ class RetryTaskCompletionUseCase(
             if (result.isSuccess) {
                 if (taskCompletion.syncState == SYNC_STATE.TO_BE_DELETED) {
                     taskCompletionDao.deleteTaskCompletion(taskCompletion)
-                    prefDatastore.removeToBeDeletedTaskCompletions(taskCompletion.id)
+                    prefDatastore.removeToBeDeletedTaskCompletions(taskCompletion.taskId)
                 } else {
                     taskCompletionDao.markSyncedIfUnchanged(
-                        id = taskCompletion.id,
+                        taskId = taskCompletion.taskId,
                         expectedVersion = taskCompletion.version
                     )
                 }
-                Log.d("RetryTaskCompletionUC", "HTTP REST request succeeded for completion: ${taskCompletion.id}")
+                Log.d("RetryTaskCompletionUC", "HTTP REST request succeeded for completion: ${taskCompletion.taskId}")
             } else {
                 val rawError = result.exceptionOrNull()?.message ?: ""
                 val handledStale = StaleHandler.handleStaleTaskCompletionError(rawError, taskCompletion.version, taskCompletionDao)
                 if (handledStale) {
-                    Log.i("RetryTaskCompletionUC", "Stale completion resolved quietly in Room DB for completion: ${taskCompletion.id}")
+                    Log.i("RetryTaskCompletionUC", "Stale completion resolved quietly in Room DB for completion: ${taskCompletion.taskId}")
                 } else {
-                    Log.e("RetryTaskCompletionUC", "HTTP REST request failed for task completion ${taskCompletion.id}: $rawError")
+                    Log.e("RetryTaskCompletionUC", "HTTP REST request failed for task completion ${taskCompletion.taskId}: $rawError")
                     throw Exception(rawError)
                 }
             }

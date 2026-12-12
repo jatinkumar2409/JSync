@@ -20,7 +20,7 @@ class DeleteTaskCompletionUseCase(
 ) {
     suspend fun execute(taskCompletion: TaskCompletion) {
         try {
-            val existingCompletion = taskCompletionDao.getTaskCompletionById(taskCompletion.id)
+            val existingCompletion = taskCompletionDao.getTaskCompletionById(taskCompletion.taskId)
             val currentVersion = existingCompletion?.version ?: taskCompletion.version
 
             val updatedCompletion = if (existingCompletion?.syncState == SYNC_STATE.TO_BE_CREATED) {
@@ -34,7 +34,7 @@ class DeleteTaskCompletionUseCase(
                 taskCompletionDao.upsertTaskCompletion(toDelete)
                 toDelete
             }
-            prefDatastore.saveToBeDeletedTaskCompletions(taskCompletion.id)
+            prefDatastore.saveToBeDeletedTaskCompletions(taskCompletion.taskId)
 
             if (webSocketsRepo.websocketState.first() == WebsocketState.CONNECTED) {
                 try {

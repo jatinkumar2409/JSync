@@ -20,9 +20,11 @@ class SyncPersonalTasksUseCase(
     private val prefDatastore: prefDatastore,
     private val tokenAuthenticator: TokenAuthenticator
 ) {
-    suspend fun execute(onError: (String) -> Unit = {}): Result<PersonalSyncDataDTO> {
+    suspend fun execute(
+        sinceSeq: Long,
+        onError: (String) -> Unit = {}
+    ): Result<PersonalSyncDataDTO> {
         return try {
-            val sinceSeq = prefDatastore.seq.first()
             Log.d("SyncPersonalTasksUC", "Starting syncPersonalTasks with sinceSeq=$sinceSeq")
 
             val syncResult = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
@@ -69,11 +71,6 @@ class SyncPersonalTasksUseCase(
                     }
                 }
 
-                // Update max sequence in DataStore
-                if (data.maxSeq > sinceSeq) {
-                    prefDatastore.saveSeq(data.maxSeq)
-                    Log.d("SyncPersonalTasksUC", "Updated DataStore seq to ${data.maxSeq}")
-                }
             }.onFailure { error ->
                 Log.e("SyncPersonalTasksUC", "Failed to sync personal tasks: ${error.message}", error)
                 onError(error.message ?: "Failed to sync personal tasks")

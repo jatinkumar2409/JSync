@@ -96,7 +96,8 @@ data class UnassignTaskMessage(
 @SerialName("join_member")
 data class JoinMemberMessage(
     val taskRoomId: String,
-    val member: TaskRoomMemberDTO
+    val member: TaskRoomMemberDTO,
+    val user: UserSchemaDTO? = null
 ) : WebsocketMessage
 
 @Serializable
@@ -110,7 +111,8 @@ data class RemoveMemberMessage(
 @SerialName("add_member_to_room")
 data class AddMemberToRoomMessage(
     val taskRoomId: String = "",
-    val member: TaskRoomMemberDTO
+    val member: TaskRoomMemberDTO,
+    val user: UserSchemaDTO? = null
 ) : WebsocketMessage
 
 @Serializable

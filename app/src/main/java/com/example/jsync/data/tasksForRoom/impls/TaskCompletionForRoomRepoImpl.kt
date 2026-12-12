@@ -26,7 +26,9 @@ class TaskCompletionForRoomRepoImpl(
         socketTimeout = 30_000L
     )
 
-    override suspend fun addTaskCompletionForRoom(taskCompletionForRoomDTO: TaskCompletionForRoomDTO): Result<Boolean> {
+    override suspend fun addTaskCompletionForRoom(
+        taskCompletionForRoomDTO: TaskCompletionForRoomDTO
+    ): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.post("/add_task_completion_for_room") {
@@ -46,10 +48,13 @@ class TaskCompletionForRoomRepoImpl(
         }
     }
 
-    override suspend fun deleteTaskCompletionForRoom(id: String, version: Long): Result<Boolean> {
+    override suspend fun deleteTaskCompletionForRoom(
+        taskForRoomId: String,
+        version: Long
+    ): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
-            val response = client.delete("/delete_task_completion_for_room?id=$id&version=$version") {
+            val response = client.delete("/delete_task_completion_for_room?task_for_room_id=$taskForRoomId&version=$version") {
                 header("Authorization", "Bearer $token")
             }
             if (response.status.isSuccess()) {

@@ -13,7 +13,7 @@ data class RoomSyncDataDTO(
     @JsonNames("task_completions_for_room", "taskCompletionsForRoom")
     val taskCompletionsForRoom: List<TaskCompletionForRoomDTO> = emptyList(),
     @JsonNames("room_members", "roomMembers")
-    val roomMembers: List<TaskRoomMemberDTO> = emptyList(),
+    val roomMembers: List<RoomMemberWithUserInfoDTO> = emptyList(),
     @JsonNames("task_assignments", "taskAssignments")
     val taskAssignments: List<TaskForRoomAssigneeDTO> = emptyList(),
     @JsonNames("max_seq", "maxSeq")

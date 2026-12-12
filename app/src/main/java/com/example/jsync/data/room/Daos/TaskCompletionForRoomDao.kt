@@ -15,21 +15,30 @@ interface TaskCompletionForRoomDao {
     @Delete
     suspend fun deleteTaskCompletionForRoom(taskCompletionForRoom: TaskCompletionForRoom)
 
-    @Query("SELECT * FROM taskCompletionForRooms WHERE id = :id LIMIT 1")
-    suspend fun getTaskCompletionForRoomById(id: String): TaskCompletionForRoom?
+    @Query("SELECT * FROM taskCompletionForRooms WHERE taskForRoomId = :taskForRoomId LIMIT 1")
+    suspend fun getTaskCompletionForRoomById(taskForRoomId: String): TaskCompletionForRoom?
 
-    @Query("SELECT * FROM taskCompletionForRooms WHERE taskRoomId = :taskRoomId AND isDeleted = 0")
+    @Query("""
+        SELECT taskCompletionForRooms.* FROM taskCompletionForRooms 
+        INNER JOIN taskForRooms ON taskCompletionForRooms.taskForRoomId = taskForRooms.id
+        WHERE taskForRooms.taskRoomId = :taskRoomId AND taskCompletionForRooms.isDeleted = 0
+    """)
     fun getTaskCompletionsForRoom(taskRoomId: String): Flow<List<TaskCompletionForRoom>>
 
-    @Query("SELECT * FROM taskCompletionForRooms WHERE taskRoomId = :taskRoomId AND isDeleted = 0 AND completionDate BETWEEN :startOfDay AND :endOfDay")
+    @Query("""
+        SELECT taskCompletionForRooms.* FROM taskCompletionForRooms 
+        INNER JOIN taskForRooms ON taskCompletionForRooms.taskForRoomId = taskForRooms.id
+        WHERE taskForRooms.taskRoomId = :taskRoomId AND taskCompletionForRooms.isDeleted = 0 
+        AND taskCompletionForRooms.completionDate BETWEEN :startOfDay AND :endOfDay
+    """)
     fun getTaskCompletionsForRoomByDate(taskRoomId: String, startOfDay: Long, endOfDay: Long): Flow<List<TaskCompletionForRoom>>
 
     @Query("SELECT * FROM taskCompletionForRooms WHERE syncState != 'SYNCED'")
     suspend fun getPendingTaskCompletionsForRoom(): List<TaskCompletionForRoom>
 
-    @Query("UPDATE taskCompletionForRooms SET syncState = 'SYNCED' WHERE id = :id AND version = :expectedVersion")
-    suspend fun markSyncedIfUnchanged(id: String, expectedVersion: Long)
+    @Query("UPDATE taskCompletionForRooms SET syncState = 'SYNCED' WHERE taskForRoomId = :taskForRoomId AND version = :expectedVersion")
+    suspend fun markSyncedIfUnchanged(taskForRoomId: String, expectedVersion: Long)
 
-    @Query("DELETE FROM taskCompletionForRooms WHERE id = :id")
-    suspend fun deleteTaskCompletionForRoomById(id: String)
+    @Query("DELETE FROM taskCompletionForRooms WHERE taskForRoomId = :taskForRoomId")
+    suspend fun deleteTaskCompletionForRoomById(taskForRoomId: String)
 }

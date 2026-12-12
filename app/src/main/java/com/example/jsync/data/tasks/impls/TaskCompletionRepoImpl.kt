@@ -171,7 +171,7 @@ class TaskCompletionRepoImpl(
                 taskCompletion.copy(syncState = SYNC_STATE.TO_BE_DELETED)
             )
         }
-        prefDatastore.saveToBeDeletedTaskCompletions(taskCompletion.id)
+        prefDatastore.saveToBeDeletedTaskCompletions(taskCompletion.taskId)
         syncSchedular.enqueueSync()
     }
 }

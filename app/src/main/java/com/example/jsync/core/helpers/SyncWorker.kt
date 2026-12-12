@@ -41,27 +41,32 @@ class SyncWorkerForTasks(
                 try {
                     retryTaskUseCase.execute(task)
                 } catch (e: Exception) {
-                    Log.e("WORKER", "RetryTaskUseCase failed for task ${task.id}: ${e.message}", e)
-                    shouldRetry = true
+                    if (RetryRequest.isRetriableError(e)) {
+                        Log.w("WORKER", "Retriable error for task ${task.id}: ${e.message}")
+                        shouldRetry = true
+                    } else {
+                        Log.e("WORKER", "Non-retriable error for task ${task.id}: ${e.message}. Skipping WorkManager retry.")
+                    }
                 }
             }
 
             for (taskCompletion in pendingTaskCompletions) {
-                Log.d("WORKER", "Processing completion via RetryTaskCompletionUseCase: id=${taskCompletion.id}, state=${taskCompletion.syncState}")
+                Log.d("WORKER", "Processing completion via RetryTaskCompletionUseCase: taskId=${taskCompletion.taskId}, state=${taskCompletion.syncState}")
                 try {
                     retryTaskCompletionUseCase.execute(taskCompletion)
                 } catch (e: Exception) {
-                    Log.e("WORKER", "RetryTaskCompletionUseCase failed for completion ${taskCompletion.id}: ${e.message}", e)
-                    shouldRetry = true
+                    if (RetryRequest.isRetriableError(e)) {
+                        Log.w("WORKER", "Retriable error for completion ${taskCompletion.taskId}: ${e.message}")
+                        shouldRetry = true
+                    } else {
+                        Log.e("WORKER", "Non-retriable error for completion ${taskCompletion.taskId}: ${e.message}. Skipping WorkManager retry.")
+                    }
                 }
             }
 
-            val stillPendingTasks = dao.getPendingTasks(userId = userId)
-            val stillPendingCompletions = taskCompletionDao.getPendingTaskCompletions()
-
             val finalResult = when {
-                shouldRetry || stillPendingTasks.isNotEmpty() || stillPendingCompletions.isNotEmpty() -> {
-                    Log.d("WORKER", "Final decision: RETRY (pending items remaining)")
+                shouldRetry -> {
+                    Log.d("WORKER", "Final decision: RETRY (retriable network/server failures occurred)")
                     Result.retry()
                 }
                 else -> {
@@ -75,7 +80,7 @@ class SyncWorkerForTasks(
 
         } catch (e: Exception) {
             Log.e("WORKER", "Global SyncWorker Exception: ${e.message}", e)
-            Result.retry()
+            if (RetryRequest.isRetriableError(e)) Result.retry() else Result.failure()
         }
     }
 }

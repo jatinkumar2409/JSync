@@ -1,11 +1,21 @@
 package com.example.jsync.core.helpers
 
+import com.example.jsync.data.models.JoinRoomTaskCompletionItemDTO
+import com.example.jsync.data.models.JoinRoomTaskItemDTO
 import com.example.jsync.data.models.TaskCompletionDTO
+import com.example.jsync.data.models.TaskCompletionForRoomDTO
 import com.example.jsync.data.models.TaskDTO
+import com.example.jsync.data.models.TaskForRoomAssigneeDTO
 import com.example.jsync.data.models.TaskForUi
+import com.example.jsync.data.models.TaskRoomMemberDTO
+import com.example.jsync.data.models.UserSchemaDTO
 import com.example.jsync.data.room.entities.SYNC_STATE
+import com.example.jsync.data.room.entities.TaskAssigneeForRoom
 import com.example.jsync.data.room.entities.TaskCompletion
+import com.example.jsync.data.room.entities.TaskCompletionForRoom
 import com.example.jsync.data.room.entities.TaskEntity
+import com.example.jsync.data.room.entities.TaskForRoom
+import com.example.jsync.data.room.entities.TaskRoomMember
 
 fun TaskEntity.toTaskDto() = TaskDTO(
     id = this.id,
@@ -59,15 +69,26 @@ fun TaskEntity.toTaskForUi() = TaskForUi(
     syncState = this.syncState
 )
 
-fun TaskCompletion.toTaskCompletionDto() = TaskCompletionDTO(
+fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForUi(syncState: SYNC_STATE = this.syncState) = com.example.jsync.data.models.TaskForUi(
     id = this.id,
+    taskName = this.taskName,
+    context = this.context,
+    dueAt = this.dueAt,
+    type = this.type,
+    priority = this.priority,
+    hasDone = this.hasDone,
+    tags = this.tags,
+    syncState = syncState
+)
+
+fun TaskCompletion.toTaskCompletionDto() = TaskCompletionDTO(
+    id = this.taskId,
     taskId = this.taskId,
     completionDate = this.completionDate,
     version = this.version
 )
 
 fun TaskCompletionDTO.toTaskCompletion(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = TaskCompletion(
-    id = this.id,
     taskId = this.taskId,
     completionDate = this.completionDate,
     version = this.version,
@@ -101,6 +122,7 @@ fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForRoomDto() = com.ex
     id = this.id,
     taskRoomId = this.taskRoomId,
     taskName = this.taskName,
+    context = this.context,
     creatorId = this.creatorId,
     dueAt = this.dueAt,
     type = this.type,
@@ -118,6 +140,7 @@ fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(syncState: SYNC_S
     id = this.id,
     taskRoomId = this.taskRoomId,
     taskName = this.taskName,
+    context = this.context,
     creatorId = this.creatorId,
     dueAt = this.dueAt,
     type = this.type,
@@ -133,8 +156,6 @@ fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(syncState: SYNC_S
 )
 
 fun com.example.jsync.data.room.entities.TaskCompletionForRoom.toTaskCompletionForRoomDto() = com.example.jsync.data.models.TaskCompletionForRoomDTO(
-    id = this.id,
-    taskRoomId = this.taskRoomId,
     taskForRoomId = this.taskForRoomId,
     completedBy = this.completedBy,
     completionDate = this.completionDate,
@@ -142,9 +163,7 @@ fun com.example.jsync.data.room.entities.TaskCompletionForRoom.toTaskCompletionF
     isDeleted = this.isDeleted
 )
 
-fun com.example.jsync.data.models.TaskCompletionForRoomDTO.toTaskCompletionForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskCompletionForRoom(
-    id = this.id,
-    taskRoomId = this.taskRoomId,
+fun TaskCompletionForRoomDTO.toTaskCompletionForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskCompletionForRoom(
     taskForRoomId = this.taskForRoomId,
     completedBy = this.completedBy,
     completionDate = this.completionDate,
@@ -153,8 +172,8 @@ fun com.example.jsync.data.models.TaskCompletionForRoomDTO.toTaskCompletionForRo
     syncState = syncState
 )
 
-fun com.example.jsync.data.room.entities.TaskAssigneeForRoom.toTaskForRoomAssigneeDto() = com.example.jsync.data.models.TaskForRoomAssigneeDTO(
-    id = this.id,
+fun TaskAssigneeForRoom.toTaskForRoomAssigneeDto() = com.example.jsync.data.models.TaskForRoomAssigneeDTO(
+    id = "${this.taskForRoomId}_${this.assigneeId}",
     taskRoomId = this.taskRoomId,
     taskForRoomId = this.taskForRoomId,
     assigneeId = this.assigneeId,
@@ -163,7 +182,7 @@ fun com.example.jsync.data.room.entities.TaskAssigneeForRoom.toTaskForRoomAssign
     version = this.version
 )
 
-fun com.example.jsync.data.room.entities.TaskForRoom.toTaskDto() = com.example.jsync.data.models.TaskDTO(
+fun TaskForRoom.toTaskDto() = com.example.jsync.data.models.TaskDTO(
     id = this.id,
     taskName = this.taskName,
     userId = this.creatorId,
@@ -178,15 +197,14 @@ fun com.example.jsync.data.room.entities.TaskForRoom.toTaskDto() = com.example.j
     updatedAt = this.updatedAt
 )
 
-fun com.example.jsync.data.room.entities.TaskCompletionForRoom.toTaskCompletionDto() = com.example.jsync.data.models.TaskCompletionDTO(
-    id = this.id,
+fun TaskCompletionForRoom.toTaskCompletionDto() = com.example.jsync.data.models.TaskCompletionDTO(
+    id = this.taskForRoomId,
     taskId = this.taskForRoomId,
     completionDate = this.completionDate,
     version = this.version
 )
 
-fun com.example.jsync.data.models.TaskForRoomAssigneeDTO.toTaskAssigneeForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskAssigneeForRoom(
-    id = this.id,
+fun TaskForRoomAssigneeDTO.toTaskAssigneeForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskAssigneeForRoom(
     taskRoomId = this.taskRoomId,
     taskForRoomId = this.taskForRoomId,
     assigneeId = this.assigneeId,
@@ -195,3 +213,97 @@ fun com.example.jsync.data.models.TaskForRoomAssigneeDTO.toTaskAssigneeForRoom(s
     version = this.version,
     syncState = syncState
 )
+
+fun TaskRoomMember.toTaskRoomMemberDto() = com.example.jsync.data.models.TaskRoomMemberDTO(
+    memberId = this.memberId,
+    taskRoomId = this.taskRoomId,
+    isAdmin = this.isAdmin,
+    version = this.version,
+    removedOn = this.removedOn
+)
+
+fun TaskRoomMemberDTO.toTaskRoomMember(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskRoomMember(
+    memberId = this.memberId,
+    taskRoomId = this.taskRoomId,
+    isAdmin = this.isAdmin,
+    version = this.version,
+    removedOn = this.removedOn,
+    syncState = syncState
+)
+
+fun UserSchemaDTO.toRoomUser(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.RoomUser(
+    userId = this.id,
+    name = this.name,
+    email = this.email,
+    password = "",
+    profile = this.profile,
+    syncState = syncState
+)
+
+fun JoinRoomTaskItemDTO.toTaskForRoom(roomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskForRoom(
+    id = this.id,
+    taskRoomId = this.taskRoomId.ifBlank { roomId },
+    taskName = this.taskName,
+    context = this.context,
+    creatorId = this.creatorId,
+    dueAt = this.dueAt,
+    type = this.type,
+    priority = this.priority,
+    hasDone = this.hasDone,
+    tags = this.tags,
+    updatedAt = this.updatedAt,
+    belongsToDate = this.belongsToDate,
+    expiryTime = this.expiryTime,
+    version = this.version,
+    isDeleted = this.isDeleted,
+    syncState = syncState
+)
+
+fun JoinRoomTaskCompletionItemDTO.toTaskCompletionForRoom(roomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskCompletionForRoom(
+    taskForRoomId = this.taskForRoomId,
+    completedBy = this.completedBy,
+    completionDate = this.completionDate,
+    version = this.version,
+    isDeleted = this.isDeleted,
+    syncState = syncState
+)
+
+fun com.example.jsync.data.models.JoinRoomTaskAssigneeItemDTO.toTaskAssigneeForRoom(roomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskAssigneeForRoom(
+    taskRoomId = this.taskRoomId.ifBlank { roomId },
+    taskForRoomId = this.taskForRoomId,
+    assigneeId = this.assigneeId,
+    assignedBy = this.assignedBy,
+    createdAt = this.createdAt,
+    version = this.version,
+    syncState = syncState
+)
+
+fun com.example.jsync.data.models.TaskRoomSettingsDTO.toTaskRoomSettings(taskRoomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskRoomSettings(
+    taskRoomId = taskRoomId,
+    allowMembersToCreateTasks = this.allowMembersToCreateTasks,
+    allowMembersToAssignTasks = this.allowMembersToAssignTasks,
+    version = this.version,
+    syncState = syncState
+)
+
+fun com.example.jsync.data.room.entities.TaskRoomSettings.toTaskRoomSettingsDto() = com.example.jsync.data.models.TaskRoomSettingsDTO(
+    allowMembersToCreateTasks = this.allowMembersToCreateTasks,
+    allowMembersToAssignTasks = this.allowMembersToAssignTasks,
+    version = this.version
+)
+
+fun com.example.jsync.data.room.entities.TaskRoom.toAddTaskRoomDto() = com.example.jsync.data.models.AddTaskRoomDTO(
+    id = this.id,
+    creatorId = this.creatorId,
+    title = this.title,
+    password = this.password,
+    updatedAt = this.updatedAt,
+    createdAt = this.createdAt,
+    version = this.version,
+    isDeleted = this.isDeleted
+)
+
+
+
+
+

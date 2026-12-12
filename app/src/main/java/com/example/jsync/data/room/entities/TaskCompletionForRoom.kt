@@ -3,24 +3,21 @@ package com.example.jsync.data.room.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "taskCompletionForRooms",
+    primaryKeys = ["taskForRoomId"],
     foreignKeys = [
         ForeignKey(
-            entity = TaskRoom::class,
+            entity = TaskForRoom::class,
             parentColumns = ["id"],
-            childColumns = ["taskRoomId"],
+            childColumns = ["taskForRoomId"],
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["taskRoomId"]), Index(value = ["taskForRoomId"])]
+    indices = [Index(value = ["taskForRoomId"], unique = true)]
 )
 data class TaskCompletionForRoom(
-    @PrimaryKey(autoGenerate = false)
-    val id: String,
-    val taskRoomId: String,
     val taskForRoomId: String,
     val completedBy: String = "",
     val completionDate: Long = 0L,

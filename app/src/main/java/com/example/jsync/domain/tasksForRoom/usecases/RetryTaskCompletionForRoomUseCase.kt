@@ -16,9 +16,12 @@ class RetryTaskCompletionForRoomUseCase(
 ) {
     suspend fun execute(completion: TaskCompletionForRoom) {
         val dto = completion.toTaskCompletionForRoomDto()
-        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
+        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
             if (completion.syncState == SYNC_STATE.TO_BE_DELETED) {
-                repo.deleteTaskCompletionForRoom(completion.id, completion.version)
+                repo.deleteTaskCompletionForRoom(
+                    taskForRoomId = completion.taskForRoomId,
+                    version = completion.version
+                )
             } else {
                 repo.addTaskCompletionForRoom(dto)
             }
@@ -27,14 +30,14 @@ class RetryTaskCompletionForRoomUseCase(
         if (result.isSuccess) {
             if (completion.syncState == SYNC_STATE.TO_BE_DELETED) {
                 dao.deleteTaskCompletionForRoom(completion)
-                Log.d("RetryTaskCompForRoomUC", "Deleted task completion ${completion.id} from local Room DB")
+                Log.d("RetryTaskCompForRoomUC", "Deleted task completion for ${completion.taskForRoomId} from local Room DB")
             } else {
-                dao.markSyncedIfUnchanged(id = completion.id, expectedVersion = completion.version)
-                Log.d("RetryTaskCompForRoomUC", "Marked task completion ${completion.id} as SYNCED in local Room DB")
+                dao.markSyncedIfUnchanged(taskForRoomId = completion.taskForRoomId, expectedVersion = completion.version)
+                Log.d("RetryTaskCompForRoomUC", "Marked task completion for ${completion.taskForRoomId} as SYNCED in local Room DB")
             }
         } else {
-            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task completion ${completion.id}")
-            Log.e("RetryTaskCompForRoomUC", "Retry failed for completion ${completion.id}: ${error.message}")
+            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task completion ${completion.taskForRoomId}")
+            Log.e("RetryTaskCompForRoomUC", "Retry failed for completion ${completion.taskForRoomId}: ${error.message}")
             throw error
         }
     }

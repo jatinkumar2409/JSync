@@ -15,8 +15,8 @@ interface TaskCompletionDao {
     @Delete
     suspend fun deleteTaskCompletion(taskCompletion: TaskCompletion)
 
-    @Query("SELECT * FROM taskCompletions WHERE id = :id LIMIT 1")
-    suspend fun getTaskCompletionById(id: String): TaskCompletion?
+    @Query("SELECT * FROM taskCompletions WHERE taskId = :taskId LIMIT 1")
+    suspend fun getTaskCompletionById(taskId: String): TaskCompletion?
 
     @Query("""
         SELECT taskCompletions.* FROM taskCompletions INNER JOIN tasks ON taskCompletions.taskId = tasks.id
@@ -25,22 +25,11 @@ interface TaskCompletionDao {
     """)
     fun getTaskCompletionOfDate(startDate: Long, endDate: Long, userId: String): Flow<List<TaskCompletion>>
 
-    @Query("""
-        SELECT * FROM taskCompletions WHERE syncState != 'SYNCED'
-    """)
+    @Query("SELECT * FROM taskCompletions WHERE syncState != 'SYNCED'")
     suspend fun getPendingTaskCompletions(): List<TaskCompletion>
 
-    @Query(
-        """
-            UPDATE taskCompletions 
-            SET syncState = 'SYNCED' 
-            WHERE id = :id AND version = :expectedVersion
-        """
-    )
-    suspend fun markSyncedIfUnchanged(
-        id: String,
-        expectedVersion: Long
-    )
+    @Query("UPDATE taskCompletions SET syncState = 'SYNCED' WHERE taskId = :taskId AND version = :expectedVersion")
+    suspend fun markSyncedIfUnchanged(taskId: String, expectedVersion: Long)
 
     @Query("SELECT * FROM taskCompletions")
     fun getAllTaskCompletions(): Flow<List<TaskCompletion>>

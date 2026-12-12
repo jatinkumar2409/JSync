@@ -97,7 +97,8 @@ fun PersonalTasksScreen(
     taskCompletionsViewModel: TaskCompletionsViewModel = koinViewModel(),
     onSettingsClicked: () -> Unit,
     onAboutClicked: () -> Unit,
-    onAskAiClicked: () -> Unit = {}
+    onAskAiClicked: () -> Unit = {},
+    onTaskClicked: (String) -> Unit = {}
 ) {
     val tasks by viewModel.tasksOfDate.collectAsStateWithLifecycle()
     val taskCompletions by viewModel.taskCompletions.collectAsStateWithLifecycle()
@@ -524,21 +525,25 @@ fun PersonalTasksScreen(
                                     Log.d("tag", "Current id is $task")
                                     Log.d("tag", "all tasks are ${tasksFromRoom.joinToString(" , ")}")
                                     showBottomSheet = true
-                                }
-                            ) { it ->
-                                val currentTask = tasksFromRoom.first { it.id == task.id }.toTaskDto()
-                                if (task.type != 2) {
-                                    viewModel.updateTask(
-                                        currentTask.copy(hasDone = it)
-                                    )
-                                } else {
-                                    if (it) {
-                                        taskCompletionsViewModel.addTaskCompletion(currentTask)
+                                },
+                                onClick = {
+                                    onTaskClicked(task.id)
+                                },
+                                onDoneToggle = { it ->
+                                    val currentTask = tasksFromRoom.first { it.id == task.id }.toTaskDto()
+                                    if (task.type != 2) {
+                                        viewModel.updateTask(
+                                            currentTask.copy(hasDone = it)
+                                        )
                                     } else {
-                                        taskCompletionsViewModel.deleteTaskCompletion(taskCompletions.first { it.taskId == currentTask.id })
+                                        if (it) {
+                                            taskCompletionsViewModel.addTaskCompletion(currentTask)
+                                        } else {
+                                            taskCompletionsViewModel.deleteTaskCompletion(taskCompletions.first { it.taskId == currentTask.id })
+                                        }
                                     }
                                 }
-                            }
+                            )
                         }
                     }
                 }

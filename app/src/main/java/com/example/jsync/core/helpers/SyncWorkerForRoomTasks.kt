@@ -38,8 +38,12 @@ class SyncWorkerForRoomTasks(
                 try {
                     retryTaskForRoomUseCase.execute(task)
                 } catch (e: Exception) {
-                    Log.e("ROOM_WORKER", "Failed to sync room task ${task.id}: ${e.message}", e)
-                    shouldRetry = true
+                    if (RetryRequest.isRetriableError(e)) {
+                        Log.w("ROOM_WORKER", "Retriable error for room task ${task.id}: ${e.message}")
+                        shouldRetry = true
+                    } else {
+                        Log.e("ROOM_WORKER", "Non-retriable error for room task ${task.id}: ${e.message}. Skipping WorkManager retry.")
+                    }
                 }
             }
 
@@ -47,8 +51,12 @@ class SyncWorkerForRoomTasks(
                 try {
                     retryTaskCompletionForRoomUseCase.execute(completion)
                 } catch (e: Exception) {
-                    Log.e("ROOM_WORKER", "Failed to sync room completion ${completion.id}: ${e.message}", e)
-                    shouldRetry = true
+                    if (RetryRequest.isRetriableError(e)) {
+                        Log.w("ROOM_WORKER", "Retriable error for room completion ${completion.taskForRoomId}: ${e.message}")
+                        shouldRetry = true
+                    } else {
+                        Log.e("ROOM_WORKER", "Non-retriable error for room completion ${completion.taskForRoomId}: ${e.message}. Skipping WorkManager retry.")
+                    }
                 }
             }
 
@@ -56,8 +64,12 @@ class SyncWorkerForRoomTasks(
                 try {
                     retryTaskAssigneeForRoomUseCase.execute(assignee)
                 } catch (e: Exception) {
-                    Log.e("ROOM_WORKER", "Failed to sync room assignee ${assignee.id}: ${e.message}", e)
-                    shouldRetry = true
+                    if (RetryRequest.isRetriableError(e)) {
+                        Log.w("ROOM_WORKER", "Retriable error for room assignee ${assignee.assigneeId}: ${e.message}")
+                        shouldRetry = true
+                    } else {
+                        Log.e("ROOM_WORKER", "Non-retriable error for room assignee ${assignee.assigneeId}: ${e.message}. Skipping WorkManager retry.")
+                    }
                 }
             }
 
@@ -66,7 +78,7 @@ class SyncWorkerForRoomTasks(
             finalResult
         } catch (e: Exception) {
             Log.e("ROOM_WORKER", "Global SyncWorkerForRoomTasks Exception: ${e.message}", e)
-            Result.retry()
+            if (RetryRequest.isRetriableError(e)) Result.retry() else Result.failure()
         }
     }
 }

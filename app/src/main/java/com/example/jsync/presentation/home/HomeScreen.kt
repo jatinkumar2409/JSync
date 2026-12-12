@@ -30,7 +30,8 @@ fun HomeScreen(
     onAboutClicked: () -> Unit,
     onAskAiClicked: () -> Unit = {},
     onNewRoomClicked: () -> Unit = {},
-    onRoomClicked: (roomId: String) -> Unit = {}
+    onRoomClicked: (roomId: String) -> Unit = {},
+    onPersonalTaskClicked: (taskId: String) -> Unit = {}
 ) {
     val homeBackStack = rememberNavBackStack(PersonalTasksScreen)
     val currentDestination = homeBackStack.lastOrNull() ?: PersonalTasksScreen
@@ -101,7 +102,8 @@ fun HomeScreen(
                     PersonalTasksScreen(
                         onSettingsClicked = onSettingsClicked,
                         onAboutClicked = onAboutClicked,
-                        onAskAiClicked = onAskAiClicked
+                        onAskAiClicked = onAskAiClicked,
+                        onTaskClicked = onPersonalTaskClicked
                     )
                 }
                 entry<MyRoomsScreen> {

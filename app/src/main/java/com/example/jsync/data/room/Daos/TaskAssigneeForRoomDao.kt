@@ -15,18 +15,21 @@ interface TaskAssigneeForRoomDao {
     @Delete
     suspend fun deleteAssignee(assignee: TaskAssigneeForRoom)
 
-    @Query("SELECT * FROM taskForRoomAssignees WHERE id = :id LIMIT 1")
-    suspend fun getAssigneeById(id: String): TaskAssigneeForRoom?
+    @Query("SELECT * FROM taskForRoomAssignees WHERE taskRoomId = :taskRoomId AND taskForRoomId = :taskForRoomId AND assigneeId = :assigneeId LIMIT 1")
+    suspend fun getAssignee(taskRoomId: String, taskForRoomId: String, assigneeId: String): TaskAssigneeForRoom?
 
     @Query("SELECT * FROM taskForRoomAssignees WHERE taskForRoomId = :taskForRoomId")
     fun getAssigneesForTask(taskForRoomId: String): Flow<List<TaskAssigneeForRoom>>
 
+    @Query("SELECT * FROM taskForRoomAssignees WHERE taskForRoomId = :taskForRoomId")
+    suspend fun getAssigneesForTaskSync(taskForRoomId: String): List<TaskAssigneeForRoom>
+
     @Query("SELECT * FROM taskForRoomAssignees WHERE syncState != 'SYNCED'")
     suspend fun getPendingAssigneesForRoom(): List<TaskAssigneeForRoom>
 
-    @Query("UPDATE taskForRoomAssignees SET syncState = 'SYNCED' WHERE id = :id AND version = :expectedVersion")
-    suspend fun markSyncedIfUnchanged(id: String, expectedVersion: Long)
+    @Query("UPDATE taskForRoomAssignees SET syncState = 'SYNCED' WHERE taskRoomId = :taskRoomId AND taskForRoomId = :taskForRoomId AND assigneeId = :assigneeId AND version = :expectedVersion")
+    suspend fun markSyncedIfUnchanged(taskRoomId: String, taskForRoomId: String, assigneeId: String, expectedVersion: Long)
 
-    @Query("DELETE FROM taskForRoomAssignees WHERE id = :id")
-    suspend fun deleteAssigneeById(id: String)
+    @Query("DELETE FROM taskForRoomAssignees WHERE taskRoomId = :taskRoomId AND taskForRoomId = :taskForRoomId AND assigneeId = :assigneeId")
+    suspend fun deleteAssigneeByIds(taskRoomId: String, taskForRoomId: String, assigneeId: String)
 }

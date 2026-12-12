@@ -1,6 +1,7 @@
 package com.example.jsync
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -25,16 +26,23 @@ import com.example.jsync.domain.model.ModelRepository
 import com.example.jsync.domain.sync.usecases.SyncPersonalTasksUseCase
 import com.example.jsync.domain.sync.usecases.SyncRoomsUseCase
 import com.example.jsync.presentation.AboutScreen
+import com.example.jsync.presentation.AddOrEditTaskNavKey
 import com.example.jsync.presentation.AgentConversationScreen
 import com.example.jsync.presentation.AuthScreen
 import com.example.jsync.presentation.HomeScreen
 import com.example.jsync.presentation.ModelDownloaderScreen
 import com.example.jsync.presentation.NewRoomScreen
+import com.example.jsync.presentation.RoomInfoNavKey
 import com.example.jsync.presentation.SettingsScreen
+import com.example.jsync.presentation.TaskDetailsNavKey
+import com.example.jsync.presentation.auth.AuthScreen
 import com.example.jsync.presentation.auth.AuthScreenViewModel
 import com.example.jsync.presentation.home.HomeScreen
+import com.example.jsync.presentation.rooms.newTask.AddOrEditTaskScreen
+import com.example.jsync.presentation.rooms.roomInfo.RoomInfoScreen
 import com.example.jsync.presentation.settings.SettingsScreen
 import com.example.jsync.presentation.settings.SettingsViewModel
+import com.example.jsync.presentation.tasks.taskDetails.TaskDetailsScreen
 import com.example.jsync.ui.theme.JSyncTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -53,21 +61,41 @@ class MainActivity : ComponentActivity(){
                 mutableStateOf(theme)
             }
 
+            val tokenManager = koinInject<manageToken>()
             val networkObserver = koinInject<NetworkObserver>()
             val syncPersonalTasksUC = koinInject<SyncPersonalTasksUseCase>()
             val syncRoomsUC = koinInject<SyncRoomsUseCase>()
 
             LaunchedEffect(Unit) {
                 try {
-                    networkObserver.observeNetwork().first { isConnected -> isConnected }
-                    syncPersonalTasksUC.execute { err ->
-                        android.util.Log.e("MainActivity", "Startup personal sync error: $err")
-                    }
-                    syncRoomsUC.execute { err ->
-                        android.util.Log.e("MainActivity", "Startup room sync error: $err")
+                    if (tokenManager.hasActiveSession()) {
+                        networkObserver.observeNetwork().first { isConnected -> isConnected }
+                        val sinceSeq = prefDatastore(this@MainActivity).seq.first()
+                        Log.d("MainActivity", "Starting unified sync with sinceSeq=$sinceSeq")
+
+                        val personalResult = syncPersonalTasksUC.execute(sinceSeq = sinceSeq) { err ->
+                            Log.e("MainActivity", "Startup personal sync error: $err")
+                        }
+                        val roomResult = syncRoomsUC.execute(sinceSeq = sinceSeq) { err ->
+                            Log.e("MainActivity", "Startup room sync error: $err")
+                        }
+
+                        if(personalResult.isSuccess && roomResult.isSuccess){
+                            val personalMaxSeq = personalResult.getOrNull()?.maxSeq ?: 0L
+                            val roomMaxSeq = roomResult.getOrNull()?.maxSeq ?: 0L
+                            val combinedMaxSeq = maxOf(personalMaxSeq, roomMaxSeq)
+
+                            if (combinedMaxSeq > sinceSeq) {
+                                prefDatastore(this@MainActivity).saveSeq(combinedMaxSeq)
+                                Log.d("MainActivity", "Updated unified DataStore seq to $combinedMaxSeq")
+                            }
+                        }
+
+                    } else {
+                        Log.d("MainActivity", "No active session tokens, skipping startup sync")
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("MainActivity", "Startup sync error: ${e.message}", e)
+                    Log.e("MainActivity", "Startup sync error: ${e.message}", e)
                 }
             }
 
@@ -81,7 +109,7 @@ class MainActivity : ComponentActivity(){
                     entryProvider = entryProvider {
                             entry<AuthScreen> {
                                 val viewModel = koinViewModel<AuthScreenViewModel>()
-                                com.example.jsync.presentation.auth.AuthScreen(viewModel){
+                               AuthScreen(viewModel){
                                     mainBackStack.add(HomeScreen)
                                 }
                             }
@@ -106,6 +134,9 @@ class MainActivity : ComponentActivity(){
                                     },
                                     onRoomClicked = { roomId ->
                                         mainBackStack.add(com.example.jsync.presentation.RoomTasksNavKey(roomId))
+                                    },
+                                    onPersonalTaskClicked = { taskId ->
+                                        mainBackStack.add(com.example.jsync.presentation.TaskDetailsNavKey(taskId = taskId, roomId = null))
                                     }
                                 )
                             }
@@ -153,6 +184,55 @@ class MainActivity : ComponentActivity(){
                                     roomId = key.roomId,
                                     onBack = {
                                         mainBackStack.removeLastOrNull()
+                                    },
+                                    onRoomInfoClicked = { roomId ->
+                                        mainBackStack.add(com.example.jsync.presentation.RoomInfoNavKey(roomId))
+                                    },
+                                    onAddTaskClicked = { roomId ->
+                                        mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = null))
+                                    },
+                                    onEditTaskClicked = { roomId, taskId ->
+                                        mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = taskId))
+                                    },
+                                    onTaskClicked = { roomId, taskId ->
+                                        mainBackStack.add(com.example.jsync.presentation.TaskDetailsNavKey(taskId = taskId, roomId = roomId))
+                                    },
+                                    onSettingsClicked = {
+                                        mainBackStack.add(SettingsScreen)
+                                    },
+                                    onAboutClicked = {
+                                        mainBackStack.add(AboutScreen)
+                                    }
+                                )
+                            }
+                            entry<RoomInfoNavKey> { key ->
+                               RoomInfoScreen(
+                                    roomId = key.roomId,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    }
+                                )
+                            }
+                            entry<AddOrEditTaskNavKey> { key ->
+                                AddOrEditTaskScreen(
+                                    roomId = key.roomId,
+                                    taskId = key.taskId,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    }
+                                )
+                            }
+                            entry<TaskDetailsNavKey> { key ->
+                                TaskDetailsScreen(
+                                    taskId = key.taskId,
+                                    roomId = key.roomId,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onEditClicked = { taskId, roomId ->
+                                        if (roomId != null) {
+                                            mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = taskId))
+                                        }
                                     }
                                 )
                             }

@@ -90,7 +90,6 @@ fun StaleTaskData.toTaskEntity(syncState: SYNC_STATE = SYNC_STATE.SYNCED): TaskE
 
 fun StaleTaskCompletionData.toTaskCompletion(syncState: SYNC_STATE = SYNC_STATE.SYNCED): TaskCompletion {
     return TaskCompletion(
-        id = this.id,
         taskId = this.taskId,
         completionDate = parseDateToMillis(this.completionDate) ?: System.currentTimeMillis(),
         version = this.version,

@@ -1,15 +1,16 @@
 package com.example.jsync.data.room.entities
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
-import java.util.UUID
+import androidx.room.Index
 
-@Entity(tableName = "taskCompletions")
+@Entity(
+    tableName = "taskCompletions",
+    primaryKeys = ["taskId"],
+    indices = [Index(value = ["taskId"], unique = true)]
+)
 data class TaskCompletion(
-    @PrimaryKey(autoGenerate = false)
-    val id : String,
-    val taskId : String ,
-    val completionDate : Long ,
-    val version : Long = 1L ,
-    val syncState : SYNC_STATE
+    val taskId: String,
+    val completionDate: Long,
+    val version: Long = 1L,
+    val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED
 )

@@ -21,6 +21,11 @@ class manageToken(context : Context) {
     }
     fun getAccessToken() = prefs.getString("access_token" , null)
     fun getRefreshToken() = prefs.getString("refresh_token" , null)
+    fun hasActiveSession(): Boolean {
+        val access = getAccessToken()
+        val refresh = getRefreshToken()
+        return !access.isNullOrBlank() && !refresh.isNullOrBlank()
+    }
     fun clearToken(){
         prefs.edit { clear() }
     }

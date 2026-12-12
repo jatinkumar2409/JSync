@@ -44,6 +44,23 @@ val presentationModule = module {
         com.example.jsync.presentation.rooms.roomTasks.TaskCompletionsForRoomViewModel(get(), get(), get())
     }
     single {
-        com.example.jsync.presentation.rooms.roomTasks.RoomTasksViewModel(get(), get(), get(), get())
+        com.example.jsync.presentation.rooms.roomTasks.RoomTasksViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
+    }
+    single {
+        com.example.jsync.presentation.rooms.roomInfo.RoomInfoViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get()
+        )
+    }
+    single {
+        com.example.jsync.presentation.rooms.newTask.AddOrEditTaskViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
+    }
+    single {
+        com.example.jsync.presentation.tasks.taskDetails.TaskDetailsViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
     }
 }

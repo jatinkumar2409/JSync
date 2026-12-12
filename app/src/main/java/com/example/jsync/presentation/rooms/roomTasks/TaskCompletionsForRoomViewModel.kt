@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import java.util.UUID
 
 class TaskCompletionsForRoomViewModel(
     private val addTaskCompletionForRoomUseCase: AddTaskCompletionForRoomUseCase,
@@ -28,10 +27,7 @@ class TaskCompletionsForRoomViewModel(
     fun addTaskCompletionForRoom(taskForRoomDTO: TaskForRoomDTO, userId: String) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                val completionId = UUID.randomUUID().toString()
                 val completion = TaskCompletionForRoom(
-                    id = completionId,
-                    taskRoomId = taskForRoomDTO.taskRoomId,
                     taskForRoomId = taskForRoomDTO.id,
                     completedBy = userId,
                     completionDate = taskForRoomDTO.belongsToDate,

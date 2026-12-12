@@ -32,3 +32,12 @@ data object NewRoomScreen : NavKey
 
 @Serializable
 data class RoomTasksNavKey(val roomId: String) : NavKey
+
+@Serializable
+data class RoomInfoNavKey(val roomId: String) : NavKey
+
+@Serializable
+data class AddOrEditTaskNavKey(val roomId: String, val taskId: String? = null) : NavKey
+
+@Serializable
+data class TaskDetailsNavKey(val taskId: String, val roomId: String? = null) : NavKey

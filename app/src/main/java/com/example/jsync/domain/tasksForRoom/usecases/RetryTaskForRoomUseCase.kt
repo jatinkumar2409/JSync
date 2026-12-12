@@ -16,11 +16,15 @@ class RetryTaskForRoomUseCase(
 ) {
     suspend fun execute(taskForRoom: TaskForRoom) {
         val dto = taskForRoom.toTaskForRoomDto()
-        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
+        val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
             when (taskForRoom.syncState) {
                 SYNC_STATE.TO_BE_CREATED -> taskForRoomRepo.addTaskForRoom(dto)
                 SYNC_STATE.TO_BE_UPDATED -> taskForRoomRepo.updateTaskForRoom(dto)
-                SYNC_STATE.TO_BE_DELETED -> taskForRoomRepo.deleteTaskForRoom(taskForRoom.id, taskForRoom.version)
+                SYNC_STATE.TO_BE_DELETED -> taskForRoomRepo.deleteTaskForRoom(
+                    roomId = taskForRoom.taskRoomId,
+                    taskForRoomId = taskForRoom.id,
+                    version = taskForRoom.version
+                )
                 else -> Result.success(true)
             }
         }

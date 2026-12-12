@@ -3,10 +3,10 @@ package com.example.jsync.data.room.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
-import androidx.room.PrimaryKey
 
 @Entity(
     tableName = "taskForRoomAssignees",
+    primaryKeys = ["taskRoomId", "taskForRoomId", "assigneeId"],
     foreignKeys = [
         ForeignKey(
             entity = TaskForRoom::class,
@@ -16,14 +16,12 @@ import androidx.room.PrimaryKey
         )
     ],
     indices = [
+        Index(value = ["taskRoomId", "taskForRoomId", "assigneeId"], unique = true),
         Index(value = ["taskForRoomId"]),
-        Index(value = ["taskRoomId"]),
         Index(value = ["assigneeId"])
     ]
 )
 data class TaskAssigneeForRoom(
-    @PrimaryKey(autoGenerate = false)
-    val id: String,
     val taskRoomId: String,
     val taskForRoomId: String,
     val assigneeId: String,

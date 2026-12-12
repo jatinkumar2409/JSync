@@ -86,4 +86,6 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.compose.markdown)
     implementation(libs.litertlm.android)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
 }
