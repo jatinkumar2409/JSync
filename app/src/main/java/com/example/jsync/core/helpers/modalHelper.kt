@@ -136,7 +136,10 @@ fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForRoomDto() = com.ex
     isDeleted = this.isDeleted
 )
 
-fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskForRoom(
+fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(
+    syncState: SYNC_STATE = SYNC_STATE.SYNCED,
+    hasRead: Boolean = false
+) = com.example.jsync.data.room.entities.TaskForRoom(
     id = this.id,
     taskRoomId = this.taskRoomId,
     taskName = this.taskName,
@@ -152,7 +155,8 @@ fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(syncState: SYNC_S
     expiryTime = this.expiryTime,
     version = this.version,
     isDeleted = this.isDeleted,
-    syncState = syncState
+    syncState = syncState,
+    hasRead = hasRead
 )
 
 fun com.example.jsync.data.room.entities.TaskCompletionForRoom.toTaskCompletionForRoomDto() = com.example.jsync.data.models.TaskCompletionForRoomDTO(
@@ -240,7 +244,11 @@ fun UserSchemaDTO.toRoomUser(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.ex
     syncState = syncState
 )
 
-fun JoinRoomTaskItemDTO.toTaskForRoom(roomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskForRoom(
+fun JoinRoomTaskItemDTO.toTaskForRoom(
+    roomId: String,
+    syncState: SYNC_STATE = SYNC_STATE.SYNCED,
+    hasRead: Boolean = false
+) = com.example.jsync.data.room.entities.TaskForRoom(
     id = this.id,
     taskRoomId = this.taskRoomId.ifBlank { roomId },
     taskName = this.taskName,
@@ -256,7 +264,8 @@ fun JoinRoomTaskItemDTO.toTaskForRoom(roomId: String, syncState: SYNC_STATE = SY
     expiryTime = this.expiryTime,
     version = this.version,
     isDeleted = this.isDeleted,
-    syncState = syncState
+    syncState = syncState,
+    hasRead = hasRead
 )
 
 fun JoinRoomTaskCompletionItemDTO.toTaskCompletionForRoom(roomId: String, syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskCompletionForRoom(
@@ -303,7 +312,43 @@ fun com.example.jsync.data.room.entities.TaskRoom.toAddTaskRoomDto() = com.examp
     isDeleted = this.isDeleted
 )
 
+fun com.example.jsync.data.room.entities.TaskForRoomDiscussionMessage.toTaskForRoomDiscussionMessageDto() = com.example.jsync.data.models.TaskForRoomDiscussionMessageDTO(
+    id = this.id,
+    taskForRoomId = this.taskForRoomId,
+    memberId = this.memberId,
+    message = this.message,
+    createdAt = this.createdAt,
+    updatedAt = this.updatedAt,
+    isDeleted = this.isDeleted,
+    version = this.version
+)
 
+fun com.example.jsync.data.models.TaskForRoomDiscussionMessageDTO.toTaskForRoomDiscussionMessage(
+    syncState: SYNC_STATE = SYNC_STATE.SYNCED,
+    hasRead: Boolean = false
+) = com.example.jsync.data.room.entities.TaskForRoomDiscussionMessage(
+    id = this.id,
+    taskForRoomId = this.taskForRoomId,
+    memberId = this.memberId,
+    message = this.message,
+    createdAt = this.createdAt,
+    updatedAt = this.updatedAt,
+    isDeleted = this.isDeleted,
+    version = this.version,
+    syncState = syncState,
+    hasRead = hasRead
+)
 
-
-
+/**
+ * Computes the next local version for an entity update or deletion:
+ * - If [syncState] is [SYNC_STATE.SYNCED], increments [currentVersion] by 1.
+ * - Otherwise preserves [currentVersion] (minimum 1L) so multiple offline edits
+ *   count as a single version increment on the server.
+ */
+fun nextLocalVersion(
+    syncState: SYNC_STATE,
+    currentVersion: Long
+): Long {
+    val safeVersion = if (currentVersion > 0L) currentVersion else 1L
+    return if (syncState == SYNC_STATE.SYNCED) safeVersion + 1L else safeVersion
+}

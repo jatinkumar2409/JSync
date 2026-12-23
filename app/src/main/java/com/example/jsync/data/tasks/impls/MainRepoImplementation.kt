@@ -5,6 +5,7 @@ import android.util.Log
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.TokenAuthenticator
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.toTaskEntity
@@ -89,7 +90,7 @@ class MainRepoImplementation(
                 Log.e("MainRepo", err)
                 throw IllegalStateException(err)
             }
-            existingTask.version + 1L
+            nextLocalVersion(existingTask.syncState, existingTask.version)
         } else {
             if (task.version > 0L) task.version else 1L
         }
@@ -114,14 +115,14 @@ class MainRepoImplementation(
     override suspend fun deleteTask(task: TaskEntity) {
         val userId = prefDatastore.userId.first() ?: ""
         val existingTask = dao.getTaskById(task.id)
-        val currentVersion = existingTask?.version ?: task.version
 
         if (existingTask?.syncState == SYNC_STATE.TO_BE_CREATED) {
             dao.deleteTask(task)
         } else {
+            val targetTask = existingTask ?: task
             val updatedTask = task.copy(
                 userId = userId,
-                version = currentVersion + 1L,
+                version = nextLocalVersion(targetTask.syncState, targetTask.version),
                 syncState = SYNC_STATE.TO_BE_DELETED,
                 updatedAt = System.currentTimeMillis()
             )

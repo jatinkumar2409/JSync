@@ -14,10 +14,15 @@ class AssignUserToTaskUseCase(
     private val taskForRoomRepo: TaskForRoomRepository,
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
     private val tokenAuthenticator: TokenAuthenticator,
-    private val syncSchedular: SyncSchedular
+    private val syncSchedular: SyncSchedular,
+    private val permissionGuard: RoomTaskPermissionGuard
 ) {
     suspend fun execute(assignee: TaskAssigneeForRoom) {
         try {
+            permissionGuard.requireCanAssignTasks(
+                roomId = assignee.taskRoomId,
+                targetAssigneeIds = listOf(assignee.assigneeId)
+            )
             val newAssignee = assignee.copy(
                 version = if (assignee.version > 0L) assignee.version else 1L,
                 syncState = SYNC_STATE.TO_BE_CREATED

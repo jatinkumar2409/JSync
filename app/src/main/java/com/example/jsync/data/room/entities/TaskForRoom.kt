@@ -37,5 +37,6 @@ data class TaskForRoom(
     val expiryTime: Long? = null,
     val version: Long = 1L,
     val isDeleted: Boolean = false,
-    val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED
+    val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED,
+    val hasRead: Boolean = false
 )

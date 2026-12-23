@@ -10,5 +10,6 @@ interface ModelManager {
         userMessage: String,
         onToken: (String) -> Unit
     ): Result<String>
+    fun resetConversation()
     fun close()
 }

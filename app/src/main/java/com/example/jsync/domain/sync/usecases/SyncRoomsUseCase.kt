@@ -8,6 +8,7 @@ import com.example.jsync.core.helpers.toRoomUser
 import com.example.jsync.core.helpers.toTaskAssigneeForRoom
 import com.example.jsync.core.helpers.toTaskCompletionForRoom
 import com.example.jsync.core.helpers.toTaskForRoom
+import com.example.jsync.core.helpers.toTaskForRoomDiscussionMessage
 import com.example.jsync.core.helpers.toTaskRoom
 import com.example.jsync.core.helpers.toTaskRoomMember
 import com.example.jsync.core.helpers.toTaskRoomSettings
@@ -16,6 +17,7 @@ import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
+import com.example.jsync.data.room.Daos.TaskForRoomDiscussionMessageDao
 import com.example.jsync.data.room.Daos.TaskRoomDao
 import com.example.jsync.data.room.Daos.TaskRoomMemberDao
 import com.example.jsync.data.room.Daos.TaskRoomSettingsDao
@@ -31,6 +33,7 @@ class SyncRoomsUseCase(
     private val taskRoomMemberDao: TaskRoomMemberDao,
     private val roomUserDao: RoomUserDao,
     private val taskRoomSettingsDao: TaskRoomSettingsDao,
+    private val taskForRoomDiscussionMessageDao: TaskForRoomDiscussionMessageDao,
     private val prefDatastore: prefDatastore,
     private val tokenAuthenticator: TokenAuthenticator
 ) {
@@ -109,6 +112,25 @@ class SyncRoomsUseCase(
                     // Upsert user profile into roomUserDao if user_info is provided
                     memberItem.userInfo?.let { userSchema ->
                         roomUserDao.upsertUser(userSchema.toRoomUser(SYNC_STATE.SYNCED))
+                    }
+                }
+
+                // Process Task Discussion Messages
+                data.taskDiscussionMessages.forEach { remoteMsgDto ->
+                    if (remoteMsgDto.isDeleted) {
+                        taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)?.let { msgEntity ->
+                            taskForRoomDiscussionMessageDao.deleteMessage(msgEntity)
+                        }
+                    } else {
+                        val localMsg = taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)
+                        if (localMsg == null || remoteMsgDto.version >= localMsg.version) {
+                            taskForRoomDiscussionMessageDao.upsertMessage(
+                                remoteMsgDto.toTaskForRoomDiscussionMessage(
+                                    syncState = SYNC_STATE.SYNCED,
+                                    hasRead = false
+                                )
+                            )
+                        }
                     }
                 }
             }.onFailure { error ->

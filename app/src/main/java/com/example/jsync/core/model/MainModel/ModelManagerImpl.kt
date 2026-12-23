@@ -2,9 +2,8 @@ package com.example.jsync.core.model.MainModel
 
 import android.content.Context
 import android.util.Log
+import com.example.jsync.core.helpers.AgentContextHolder
 import com.example.jsync.core.helpers.ModelDownloader
-import com.example.jsync.core.helpers.timeHelper
-import com.example.jsync.core.tools.MainTasksTools
 import com.example.jsync.data.models.ModelState
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Contents
@@ -28,52 +27,11 @@ import kotlin.coroutines.resumeWithException
 class ModelManagerImpl(
     private val context: Context,
     private val modelDownloader: ModelDownloader,
-    private val mainTasksTools: MainTasksTools
+    private val agentContextHolder: AgentContextHolder
 ) : ModelManager {
 
     companion object {
         private const val TAG = "ModelManagerImpl"
-    }
-
-    private fun buildSystemPrompt(): String {
-        val todayStartMs = timeHelper.getStartOfDay(System.currentTimeMillis())
-        val todayEndMs = timeHelper.getEndOfDay(System.currentTimeMillis())
-        val formattedDate = timeHelper.formatDate(todayStartMs)
-        return """
-            You are JSync's intelligent task management assistant.
-            You have access to tools to create, update, load, list, and delete tasks and task completions.
-            Today's date is $formattedDate.
-            - Start of day (12 AM) timestamp in milliseconds: $todayStartMs. Use this as belongsToDate for today's tasks.
-            - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for temporary or expirable tasks expiring today.
-            When a user asks to add, create, update, load, list, or delete tasks, use these exact timestamps for date and expiry parameters in tool calls.
-            
-            
-            
-            @Entity(tableName = "tasks")
-            data class TaskEntity(
-                @PrimaryKey(autoGenerate = false)
-                val id : String ,
-                val taskName : String ,
-                val userId : String ,
-                val dueAt : Long? ,
-                val type : Int ,
-                val priority : Int ,
-                val hasDone : Boolean ,
-                val tags : String ,
-                val version : Long = 1L ,
-                val updatedAt : Long ,
-                val belongsToDate : Long = System.currentTimeMillis() ,
-                val expiryTime : Long? = null ,
-                val syncState : SYNC_STATE = SYNC_STATE.UNSYNCED
-            ) 
-            
-            This is task entity . This represents a task in the application. 
-            type field can have 3 values : 0 -> Expirable , 1 -> Default , 2 -> Recurring
-            priority field can have 3 values : 0 -> Low , 1 -> Medium , 2 -> High 
-            syncState field can have 7 values : 0 -> TO_BE_CREATED , 1 -> TO_BE_UPDATED , 2 -> TO_BE_DELETED , 3 -> SYNCED , 4 -> UNSYNCED , 5 -> SYNCING , 6 -> FAILED
-            
-        """.trimIndent()
-
     }
 
     private val _modelState = MutableStateFlow<ModelState>(ModelState.Idle)
@@ -93,66 +51,73 @@ class ModelManagerImpl(
 
     override suspend fun initialize(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            if (engine != null && conversation != null) {
-                Log.d(TAG, "Engine and conversation already initialized.")
-                _modelState.value = ModelState.Ready
-                return@withContext Result.success(Unit)
+            val source = agentContextHolder.currentSource.value
+                ?: return@withContext Result.failure(
+                    IllegalStateException("Agent source is null. Cannot initialize model without an active source.")
+                )
+            val systemPrompt = agentContextHolder.currentSystemPrompt.value
+            if (systemPrompt.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException("System prompt is null or blank for source=$source.")
+                )
+            }
+            val toolSets = agentContextHolder.currentToolSets.value
+            if (toolSets.isEmpty()) {
+                return@withContext Result.failure(
+                    IllegalStateException("Available tool sets are empty for source=$source.")
+                )
             }
 
-            Log.i(TAG, "Starting LiteRT Model Engine initialization...")
-            _modelState.value = ModelState.Initializing
+            if (engine == null) {
+                Log.i(TAG, "Starting LiteRT Model Engine initialization...")
+                _modelState.value = ModelState.Initializing
 
-            val modelFile = modelDownloader.getModelFile()
-            Log.d(TAG, "Model file path: ${modelFile.absolutePath}, exists: ${modelFile.exists()}, length: ${modelFile.length()} bytes (${modelFile.length() / (1024 * 1024)} MB)")
+                val modelFile = modelDownloader.getModelFile()
+                Log.d(TAG, "Model file path: ${modelFile.absolutePath}, exists: ${modelFile.exists()}, length: ${modelFile.length()} bytes")
 
-            require(modelFile.exists() && modelFile.length() > 0L) {
-                "Model file not found or empty: ${modelFile.absolutePath}"
+                require(modelFile.exists() && modelFile.length() > 0L) {
+                    "Model file not found or empty: ${modelFile.absolutePath}"
+                }
+
+                val cacheDir = context.cacheDir.absolutePath
+                val engineConfig = EngineConfig(
+                    modelPath = modelFile.absolutePath,
+                    cacheDir = cacheDir,
+                    backend = Backend.CPU()
+                )
+
+                Log.i(TAG, "Creating Engine instance with Backend.CPU()...")
+                val newEngine = Engine(engineConfig)
+                newEngine.initialize()
+                engine = newEngine
+                Log.i(TAG, "Engine initialized successfully!")
+            } else {
+                Log.d(TAG, "Reusing cached Engine; creating fresh Conversation for source=$source.")
             }
 
-            val cacheDir = context.cacheDir.absolutePath
-            Log.d(TAG, "Cache dir: $cacheDir")
+            val activeEngine = engine ?: throw IllegalStateException("Engine is not initialized.")
 
-            val engineConfig = EngineConfig(
-                modelPath = modelFile.absolutePath,
-                cacheDir = cacheDir,
-                backend = Backend.CPU()
-            )
+            conversation?.close()
+            conversation = null
 
-            Log.i(TAG, "Creating Engine instance with Backend.CPU()...")
-            val newEngine = Engine(engineConfig)
-
-            Log.i(TAG, "Calling newEngine.initialize()...")
-            newEngine.initialize()
-            Log.i(TAG, "newEngine.initialize() completed successfully!")
-
-            val systemPrompt = buildSystemPrompt()
-            Log.d(TAG, "Dynamic System Instructions:\n$systemPrompt")
-
+            Log.d(TAG, "Creating Conversation for source=$source with ${toolSets.size} toolSet(s)")
             val conversationConfig = ConversationConfig(
                 systemInstruction = Contents.of(systemPrompt),
-                tools = listOf(tool(mainTasksTools)),
+                tools = toolSets.map { tool(it) },
                 automaticToolCalling = true
             )
-
-            Log.i(TAG, "Creating Conversation from Engine...")
-            val newConversation = newEngine.createConversation(conversationConfig)
-
-            engine = newEngine
-            conversation = newConversation
+            conversation = activeEngine.createConversation(conversationConfig)
 
             _modelState.value = ModelState.Ready
-            Log.i(TAG, "ModelManager initialization FULLY COMPLETE.")
+            Log.i(TAG, "ModelManager initialization COMPLETE for source=$source.")
 
             Result.success(Unit)
         } catch (e: Throwable) {
             Log.e(TAG, "Model initialization FAILED with ${e.javaClass.name}: ${e.message}", e)
-            Log.e(TAG, "Stack trace:\n${Log.getStackTraceString(e)}")
-
             _modelState.value = ModelState.Error(
                 message = e.localizedMessage ?: "Model initialization failed (${e.javaClass.simpleName})",
                 cause = e
             )
-
             Result.failure(e)
         }
     }
@@ -162,8 +127,19 @@ class ModelManagerImpl(
         onToken: (String) -> Unit
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            val source = agentContextHolder.currentSource.value
+                ?: throw IllegalStateException("Agent source is null. Cannot process message without an active source.")
+            val systemPrompt = agentContextHolder.currentSystemPrompt.value
+            require(!systemPrompt.isNullOrBlank()) {
+                "System prompt is null or blank for source=$source."
+            }
+            val toolSets = agentContextHolder.currentToolSets.value
+            require(toolSets.isNotEmpty()) {
+                "Available tool sets are empty for source=$source."
+            }
+
             if (conversation == null || engine == null) {
-                Log.w(TAG, "Conversation or engine null. Initializing now...")
+                Log.w(TAG, "Engine or Conversation missing for source=$source. Initializing...")
                 val initResult = initialize()
                 if (initResult.isFailure) {
                     val ex = initResult.exceptionOrNull() ?: IllegalStateException("Engine initialization failed.")
@@ -172,12 +148,16 @@ class ModelManagerImpl(
                 }
             }
 
+            if (agentContextHolder.currentSource.value == null) {
+                throw IllegalStateException("Agent source became null. Aborting message processing.")
+            }
+
             val conv = conversation ?: throw IllegalStateException("Conversation is null after initialization")
 
             _modelState.value = ModelState.Processing("")
             val responseBuilder = StringBuilder()
 
-            Log.d(TAG, "Processing prompt: '$userMessage'")
+            Log.d(TAG, "Processing prompt for source=$source: '$userMessage'")
 
             suspendCancellableCoroutine { continuation ->
                 conv.sendMessageAsync(
@@ -223,6 +203,20 @@ class ModelManagerImpl(
                         }
                     }
                 )
+            }
+        }
+    }
+
+    override fun resetConversation() {
+        try {
+            Log.i(TAG, "Closing active Conversation (keeping Engine cached)...")
+            conversation?.close()
+        } catch (e: Throwable) {
+            Log.w(TAG, "Error closing conversation: ${e.message}")
+        } finally {
+            conversation = null
+            if (_modelState.value !is ModelState.Error) {
+                _modelState.value = ModelState.Idle
             }
         }
     }

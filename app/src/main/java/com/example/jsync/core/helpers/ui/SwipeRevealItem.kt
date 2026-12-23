@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
@@ -334,10 +335,70 @@ fun TaskItem(
                                 contentDescription = "sync"
                             )
                         }
+                        if (task.unreadDiscussionCount > 0) {
+                            UnreadUpdatesDot(
+                                count = task.unreadDiscussionCount,
+                                size = 10.dp,
+                                borderColor = Color.White,
+                                modifier = Modifier.padding(end = 12.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
+    }
+}
+
+@Preview(name = "Task Card With Updates", showBackground = true)
+@Composable
+private fun TaskItemWithUpdatesPreview() {
+    Column(
+        modifier = Modifier.padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        TaskItem(
+            task = TaskForUi(
+                id = "1",
+                taskName = "Review WebSocket PR",
+                dueAt = 1797960000000L,
+                type = 1,
+                priority = 1,
+                hasDone = false,
+                tags = "Work",
+                syncState = SYNC_STATE.SYNCED,
+                unreadDiscussionCount = 2
+            ),
+            offsetX = remember { Animatable(0f) }
+        )
+        TaskItem(
+            task = TaskForUi(
+                id = "2",
+                taskName = "Fix Calendar Markers",
+                dueAt = 1797960000000L,
+                type = 0,
+                priority = 2,
+                hasDone = false,
+                tags = "UI",
+                syncState = SYNC_STATE.TO_BE_UPDATED,
+                unreadDiscussionCount = 6
+            ),
+            offsetX = remember { Animatable(0f) }
+        )
+        TaskItem(
+            task = TaskForUi(
+                id = "3",
+                taskName = "Deploy Production Build",
+                dueAt = 1797960000000L,
+                type = 2,
+                priority = 3,
+                hasDone = true,
+                tags = "Release",
+                syncState = SYNC_STATE.SYNCED,
+                unreadDiscussionCount = 11
+            ),
+            offsetX = remember { Animatable(0f) }
+        )
     }
 }

@@ -2,6 +2,7 @@ package com.example.jsync.domain.tasks.usecases
 
 import android.util.Log
 import com.example.jsync.core.helpers.SyncSchedular
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.toTaskDto
 import com.example.jsync.data.models.WebsocketMessage
@@ -23,7 +24,7 @@ class UpdateTaskUseCase(
         val existingTask = taskDao.getTaskById(task.id)
 
         val nextVersion = if (existingTask != null) {
-            existingTask.version + 1L
+            nextLocalVersion(existingTask.syncState, existingTask.version)
         } else {
             if (task.version > 0L) task.version else 1L
         }

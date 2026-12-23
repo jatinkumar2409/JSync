@@ -2,6 +2,8 @@ package com.example.jsync.presentation.agent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jsync.core.helpers.AgentContextHolder
+import com.example.jsync.core.helpers.AgentSource
 import com.example.jsync.core.model.MainModel.ModelManager
 import com.example.jsync.data.models.ModelState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,10 +26,12 @@ enum class MessageSender {
 }
 
 class AgentConversationViewModel(
-    private val modelManager: ModelManager
+    private val modelManager: ModelManager,
+    private val agentContextHolder: AgentContextHolder
 ) : ViewModel() {
 
     val modelState: StateFlow<ModelState> = modelManager.modelState
+    val currentSource: StateFlow<AgentSource?> = agentContextHolder.currentSource
 
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
@@ -35,12 +39,25 @@ class AgentConversationViewModel(
     private val _inputText = MutableStateFlow("")
     val inputText: StateFlow<String> = _inputText.asStateFlow()
 
-    init {
-        viewModelScope.launch {
-            if (modelState.value is ModelState.Idle) {
+    fun setSource(source: AgentSource, roomId: String? = null) {
+        val previousSource = agentContextHolder.currentSource.value
+        val previousRoomId = agentContextHolder.currentRoomId.value
+        if (previousSource != source || previousRoomId != roomId) {
+            _messages.value = emptyList()
+            viewModelScope.launch {
+                agentContextHolder.setAgentSource(source, roomId)
+                modelManager.initialize()
+            }
+        } else if (modelState.value is ModelState.Idle) {
+            viewModelScope.launch {
                 modelManager.initialize()
             }
         }
+    }
+
+    fun clearSource() {
+        agentContextHolder.clear()
+        modelManager.resetConversation()
     }
 
     fun onInputTextChanged(newText: String) {
@@ -48,6 +65,8 @@ class AgentConversationViewModel(
     }
 
     fun sendMessage() {
+        if (agentContextHolder.currentSource.value == null) return
+
         val prompt = _inputText.value.trim()
         if (prompt.isBlank()) return
 
@@ -107,6 +126,7 @@ class AgentConversationViewModel(
     }
 
     fun retryInitialization() {
+        if (agentContextHolder.currentSource.value == null) return
         viewModelScope.launch {
             modelManager.initialize()
         }

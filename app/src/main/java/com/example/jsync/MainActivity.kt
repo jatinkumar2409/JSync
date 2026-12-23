@@ -16,9 +16,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.example.jsync.core.helpers.AgentSource
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
@@ -106,6 +109,10 @@ class MainActivity : ComponentActivity(){
                 NavDisplay(
                     backStack = mainBackStack,
                     modifier = Modifier.fillMaxSize(),
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator()
+                    ),
                     entryProvider = entryProvider {
                             entry<AuthScreen> {
                                 val viewModel = koinViewModel<AuthScreenViewModel>()
@@ -124,9 +131,9 @@ class MainActivity : ComponentActivity(){
                                     },
                                     onAskAiClicked = {
                                         if (modelRepo.isModelDownloaded()) {
-                                            mainBackStack.add(AgentConversationScreen)
+                                            mainBackStack.add(AgentConversationScreen(AgentSource.PERSONAL_TASKS))
                                         } else {
-                                            mainBackStack.add(ModelDownloaderScreen)
+                                            mainBackStack.add(ModelDownloaderScreen(AgentSource.PERSONAL_TASKS))
                                         }
                                     },
                                     onNewRoomClicked = {
@@ -140,16 +147,18 @@ class MainActivity : ComponentActivity(){
                                     }
                                 )
                             }
-                            entry<ModelDownloaderScreen> {
+                            entry<ModelDownloaderScreen> { key ->
                                 com.example.jsync.presentation.model.ModelDownloaderScreen(
                                     onContinue = {
                                         mainBackStack.removeLastOrNull()
-                                        mainBackStack.add(AgentConversationScreen)
+                                        mainBackStack.add(AgentConversationScreen(key.source, key.roomId))
                                     }
                                 )
                             }
-                            entry<AgentConversationScreen> {
+                            entry<AgentConversationScreen> { key ->
                                 com.example.jsync.presentation.agent.AgentConversationScreen(
+                                    source = key.source,
+                                    roomId = key.roomId,
                                     onBack = {
                                         mainBackStack.removeLastOrNull()
                                     }
@@ -180,6 +189,7 @@ class MainActivity : ComponentActivity(){
                                 )
                             }
                             entry<com.example.jsync.presentation.RoomTasksNavKey> { key ->
+                                val modelRepo = koinInject<ModelRepository>()
                                 com.example.jsync.presentation.rooms.roomTasks.RoomTasksScreen(
                                     roomId = key.roomId,
                                     onBack = {
@@ -190,6 +200,13 @@ class MainActivity : ComponentActivity(){
                                     },
                                     onAddTaskClicked = { roomId ->
                                         mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = null))
+                                    },
+                                    onAskAiClicked = { roomId ->
+                                        if (modelRepo.isModelDownloaded()) {
+                                            mainBackStack.add(AgentConversationScreen(AgentSource.TASK_ROOMS, roomId = roomId))
+                                        } else {
+                                            mainBackStack.add(ModelDownloaderScreen(AgentSource.TASK_ROOMS, roomId = roomId))
+                                        }
                                     },
                                     onEditTaskClicked = { roomId, taskId ->
                                         mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = taskId))

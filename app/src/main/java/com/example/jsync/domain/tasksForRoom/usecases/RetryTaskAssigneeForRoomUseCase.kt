@@ -7,6 +7,7 @@ import com.example.jsync.core.helpers.toTaskForRoomAssigneeDto
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskAssigneeForRoom
+import com.example.jsync.domain.tasks.usecases.StaleHandler
 import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomRepository
 
 class RetryTaskAssigneeForRoomUseCase(
@@ -35,16 +36,21 @@ class RetryTaskAssigneeForRoomUseCase(
             } else {
                 dao.markSyncedIfUnchanged(
                     taskRoomId = assignee.taskRoomId,
-                taskForRoomId = assignee.taskForRoomId,
-                assigneeId = assignee.assigneeId,
-                expectedVersion = assignee.version
+                    taskForRoomId = assignee.taskForRoomId,
+                    assigneeId = assignee.assigneeId,
+                    expectedVersion = assignee.version
                 )
                 Log.d("RetryAssigneeForRoomUC", "Marked task assignee ${assignee.assigneeId} as SYNCED in local Room DB")
             }
         } else {
-            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task assignee ${assignee.assigneeId}")
-            Log.e("RetryAssigneeForRoomUC", "Retry failed for assignee ${assignee.assigneeId}: ${error.message}")
-            throw error
+            val rawError = result.exceptionOrNull()?.message ?: ""
+            val handledStale = StaleHandler.handleStaleTaskAssigneeForRoomError(rawError, assignee.version, dao)
+            if (handledStale) {
+                Log.i("RetryAssigneeForRoomUC", "Stale task assignee resolved quietly in Room DB for assignee: ${assignee.assigneeId}")
+            } else {
+                Log.e("RetryAssigneeForRoomUC", "Retry failed for assignee ${assignee.assigneeId}: $rawError")
+                throw Exception(rawError)
+            }
         }
     }
 }

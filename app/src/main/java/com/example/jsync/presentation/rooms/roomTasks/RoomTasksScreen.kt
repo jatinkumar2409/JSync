@@ -2,6 +2,7 @@ package com.example.jsync.presentation.rooms.roomTasks
 
 import android.util.Log
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -25,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
@@ -66,7 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.ui.BinaryDialog
-import com.example.jsync.core.helpers.ui.JSyncDatePicker
+import com.example.jsync.core.helpers.ui.JSyncUnreadCalendarDialog
 import com.example.jsync.core.helpers.ui.SwipeToRevealItem
 import com.example.jsync.data.models.TaskForUi
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -75,6 +77,8 @@ import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
 import org.koin.androidx.compose.koinViewModel
+import java.time.Instant
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +88,7 @@ fun RoomTasksScreen(
     onBack: () -> Unit = {},
     onRoomInfoClicked: (String) -> Unit = {},
     onAddTaskClicked: (String) -> Unit = {},
+    onAskAiClicked: (String) -> Unit = {},
     onEditTaskClicked: (String, String) -> Unit = { _, _ -> },
     onTaskClicked: (String, String) -> Unit = { _, _ -> },
     onSettingsClicked: () -> Unit = {},
@@ -93,6 +98,7 @@ fun RoomTasksScreen(
     val selectedDate by viewModel.selectedDate.collectAsStateWithLifecycle()
     val networkStatus by viewModel.networkStatus.collectAsStateWithLifecycle()
     val completions by viewModel.completionsForSelectedDay.collectAsStateWithLifecycle()
+    val calendarDates by viewModel.calendarDates.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     var searchTodos by remember { mutableStateOf("") }
@@ -106,8 +112,17 @@ fun RoomTasksScreen(
 
     val selTags = viewModel.selectedTags
 
+    BackHandler {
+        viewModel.clearActiveRoom()
+        onBack()
+    }
+
     LaunchedEffect(roomId) {
         viewModel.setRoomId(roomId)
+    }
+
+    LaunchedEffect(roomId, selectedDate) {
+        viewModel.markTasksAsReadForDate(roomId, selectedDate)
     }
 
     LaunchedEffect(Unit) {
@@ -144,14 +159,25 @@ fun RoomTasksScreen(
     }
 
     if (showCalendarDialog) {
-        JSyncDatePicker(
-            onDismiss = { showCalendarDialog = false }
-        ) { dateMillis ->
-            if (dateMillis != null) {
-                viewModel.selectDate(dateMillis)
-            }
-            showCalendarDialog = false
+        val selectedLocalDate = remember(selectedDate) {
+            Instant.ofEpochMilli(selectedDate)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
         }
+        JSyncUnreadCalendarDialog(
+            selectedDate = selectedLocalDate,
+            datesWithUnreadUpdates = calendarDates.unreadDates,
+            datesWithTasksAssigned = calendarDates.assignedDates,
+            onDismiss = { showCalendarDialog = false },
+            onDateClick = { clickedDate ->
+                val dateMillis = clickedDate
+                    .atStartOfDay(ZoneId.systemDefault())
+                    .toInstant()
+                    .toEpochMilli()
+                viewModel.selectDate(dateMillis)
+                showCalendarDialog = false
+            }
+        )
     }
 
     if (showDeleteDialog && currentTask != null) {
@@ -208,7 +234,10 @@ fun RoomTasksScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = {
+                        viewModel.clearActiveRoom()
+                        onBack()
+                    }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                             contentDescription = "Back"
@@ -260,15 +289,30 @@ fun RoomTasksScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { onAddTaskClicked(roomId) },
-                containerColor = blue80,
-                contentColor = Color.White
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Add Room Task"
-                )
+                FloatingActionButton(
+                    onClick = { onAskAiClicked(roomId) },
+                    containerColor = blue40,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Ask AI Agent"
+                    )
+                }
+                FloatingActionButton(
+                    onClick = { onAddTaskClicked(roomId) },
+                    containerColor = blue80,
+                    contentColor = Color.White
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add Room Task"
+                    )
+                }
             }
         }
     ) { paddingValues ->

@@ -2,6 +2,7 @@ package com.example.jsync.domain.tasks.usecases
 
 import android.util.Log
 import com.example.jsync.core.helpers.SyncSchedular
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.toTaskCompletionDto
 import com.example.jsync.data.models.WebsocketMessage
@@ -21,14 +22,14 @@ class DeleteTaskCompletionUseCase(
     suspend fun execute(taskCompletion: TaskCompletion) {
         try {
             val existingCompletion = taskCompletionDao.getTaskCompletionById(taskCompletion.taskId)
-            val currentVersion = existingCompletion?.version ?: taskCompletion.version
 
             val updatedCompletion = if (existingCompletion?.syncState == SYNC_STATE.TO_BE_CREATED) {
                 taskCompletionDao.deleteTaskCompletion(taskCompletion)
                 taskCompletion
             } else {
+                val targetCompletion = existingCompletion ?: taskCompletion
                 val toDelete = taskCompletion.copy(
-                    version = currentVersion + 1L,
+                    version = nextLocalVersion(targetCompletion.syncState, targetCompletion.version),
                     syncState = SYNC_STATE.TO_BE_DELETED
                 )
                 taskCompletionDao.upsertTaskCompletion(toDelete)

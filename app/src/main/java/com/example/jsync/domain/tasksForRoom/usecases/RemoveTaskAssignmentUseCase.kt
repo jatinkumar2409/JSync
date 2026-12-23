@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.TokenAuthenticator
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskAssigneeForRoom
@@ -13,18 +14,20 @@ class RemoveTaskAssignmentUseCase(
     private val taskForRoomRepo: TaskForRoomRepository,
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
     private val tokenAuthenticator: TokenAuthenticator,
-    private val syncSchedular: SyncSchedular
+    private val syncSchedular: SyncSchedular,
+    private val permissionGuard: RoomTaskPermissionGuard
 ) {
     suspend fun execute(assignee: TaskAssigneeForRoom) {
         try {
+            permissionGuard.requireCanAssignTasks(roomId = assignee.taskRoomId)
             val existing = taskAssigneeForRoomDao.getAssignee(assignee.taskRoomId, assignee.taskForRoomId, assignee.assigneeId)
-            val currentVersion = existing?.version ?: assignee.version
 
             if (existing?.syncState == SYNC_STATE.TO_BE_CREATED) {
                 taskAssigneeForRoomDao.deleteAssignee(assignee)
             } else {
+                val targetAssignee = existing ?: assignee
                 val deletedAssignee = assignee.copy(
-                    version = currentVersion + 1L,
+                    version = nextLocalVersion(targetAssignee.syncState, targetAssignee.version),
                     syncState = SYNC_STATE.TO_BE_DELETED
                 )
                 Log.i("RemoveTaskAssignmentUC", "1. Marking TaskAssigneeForRoom as TO_BE_DELETED in SQLite Room DB: assigneeId=${deletedAssignee.assigneeId}")

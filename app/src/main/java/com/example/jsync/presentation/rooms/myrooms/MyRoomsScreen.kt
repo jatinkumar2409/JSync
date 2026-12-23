@@ -42,12 +42,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.ui.LoadingScreen
+import com.example.jsync.core.helpers.ui.UnreadUpdatesBadge
 import com.example.jsync.data.models.TaskRoomDTO
+import com.example.jsync.data.models.uiStates.MyRoomUiModel
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
 import org.koin.androidx.compose.koinViewModel
@@ -96,7 +99,7 @@ fun MyRoomsScreen(
             FloatingActionButton(
                 onClick = navigateToNewRoom,
                 containerColor = blue80
-            ){
+            ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "New Room",
@@ -184,10 +187,10 @@ fun MyRoomsScreen(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(uiState.rooms, key = { it.id }) { room ->
+                        items(uiState.rooms, key = { it.room.id }) { roomItem ->
                             RoomItemCard(
-                                room = room,
-                                onClick = { onRoomClick(room.id) }
+                                roomItem = roomItem,
+                                onClick = { onRoomClick(roomItem.room.id) }
                             )
                         }
                     }
@@ -199,9 +202,10 @@ fun MyRoomsScreen(
 
 @Composable
 private fun RoomItemCard(
-    room: TaskRoomDTO,
+    roomItem: MyRoomUiModel,
     onClick: () -> Unit = {}
 ) {
+    val room = roomItem.room
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -240,6 +244,10 @@ private fun RoomItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (roomItem.unreadUpdatesCount > 0) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    UnreadUpdatesBadge(count = roomItem.unreadUpdatesCount)
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -262,5 +270,51 @@ private fun RoomItemCard(
                 }
             }
         }
+    }
+}
+
+@Preview(name = "Room Card With Updates", showBackground = true)
+@Composable
+private fun RoomItemCardPreview() {
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        RoomItemCard(
+            roomItem = MyRoomUiModel(
+                room = TaskRoomDTO(
+                    id = "room-1",
+                    creatorId = "user-1",
+                    title = "Sprint Planning",
+                    password = "",
+                    createdAt = 1797960000000L
+                ),
+                unreadUpdatesCount = 3
+            )
+        )
+        RoomItemCard(
+            roomItem = MyRoomUiModel(
+                room = TaskRoomDTO(
+                    id = "room-2",
+                    creatorId = "user-1",
+                    title = "Backend Sync",
+                    password = "",
+                    createdAt = 1797960000000L
+                ),
+                unreadUpdatesCount = 7
+            )
+        )
+        RoomItemCard(
+            roomItem = MyRoomUiModel(
+                room = TaskRoomDTO(
+                    id = "room-3",
+                    creatorId = "user-1",
+                    title = "Release Checklist",
+                    password = "",
+                    createdAt = 1797960000000L
+                ),
+                unreadUpdatesCount = 12
+            )
+        )
     }
 }

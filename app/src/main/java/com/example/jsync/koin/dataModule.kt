@@ -66,6 +66,9 @@ val dataModule = module {
     single {
         get<JSyncDatabase>().taskRoomSettingsDao()
     }
+    single {
+        get<JSyncDatabase>().taskForRoomDiscussionMessageDao()
+    }
     single<MainRepository>{
         MainRepoImplementation(
             get() , get() , get() , get(), get() , get()
@@ -94,12 +97,18 @@ val dataModule = module {
     single<com.example.jsync.domain.tasksForRoom.repos.TaskCompletionForRoomRepository> {
         com.example.jsync.data.tasksForRoom.impls.TaskCompletionForRoomRepoImpl(get())
     }
+    single<com.example.jsync.domain.tasksForRoom.repos.TaskForRoomDiscussionMessageRepository> {
+        com.example.jsync.data.tasksForRoom.impls.TaskForRoomDiscussionMessageRepoImpl(get())
+    }
     single<com.example.jsync.domain.sync.repos.SyncRepository> {
         com.example.jsync.data.sync.impls.SyncRepoImpl(get())
     }
+    single<com.example.jsync.domain.notifications.repos.NotificationRepository> {
+        com.example.jsync.data.notifications.impls.NotificationRepoImpl(get(), get())
+    }
     single(createdAtStart = true) {
         com.example.jsync.data.websockets.impls.WebSocketSyncManager(
-            get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         ).apply {
             startListening()
         }

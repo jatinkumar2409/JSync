@@ -9,6 +9,7 @@ import com.example.jsync.data.room.Daos.TaskCompletionDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
+import com.example.jsync.data.room.Daos.TaskForRoomDiscussionMessageDao
 import com.example.jsync.data.room.Daos.TaskRoomDao
 import com.example.jsync.data.room.Daos.TaskRoomMemberDao
 import com.example.jsync.data.room.Daos.TaskRoomSettingsDao
@@ -19,6 +20,7 @@ import com.example.jsync.data.room.entities.TaskCompletion
 import com.example.jsync.data.room.entities.TaskCompletionForRoom
 import com.example.jsync.data.room.entities.TaskEntity
 import com.example.jsync.data.room.entities.TaskForRoom
+import com.example.jsync.data.room.entities.TaskForRoomDiscussionMessage
 import com.example.jsync.data.room.entities.TaskRoom
 import com.example.jsync.data.room.entities.TaskRoomMember
 import com.example.jsync.data.room.entities.TaskRoomSettings
@@ -34,8 +36,9 @@ import com.example.jsync.data.room.entities.TaskRoomSettings
         TaskRoomMember::class,
         RoomUser::class,
         TaskRoomSettings::class,
+        TaskForRoomDiscussionMessage::class,
     ],
-    version = 14,
+    version = 16,
 )
 @TypeConverters(SyncConverters::class)
 abstract class JSyncDatabase : RoomDatabase() {
@@ -48,4 +51,5 @@ abstract class JSyncDatabase : RoomDatabase() {
     abstract fun taskRoomMemberDao(): TaskRoomMemberDao
     abstract fun roomUserDao(): RoomUserDao
     abstract fun taskRoomSettingsDao(): TaskRoomSettingsDao
+    abstract fun taskForRoomDiscussionMessageDao(): TaskForRoomDiscussionMessageDao
 }

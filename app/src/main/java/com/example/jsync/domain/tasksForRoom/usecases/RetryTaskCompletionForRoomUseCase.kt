@@ -7,6 +7,7 @@ import com.example.jsync.core.helpers.toTaskCompletionForRoomDto
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletionForRoom
+import com.example.jsync.domain.tasks.usecases.StaleHandler
 import com.example.jsync.domain.tasksForRoom.repos.TaskCompletionForRoomRepository
 
 class RetryTaskCompletionForRoomUseCase(
@@ -36,9 +37,14 @@ class RetryTaskCompletionForRoomUseCase(
                 Log.d("RetryTaskCompForRoomUC", "Marked task completion for ${completion.taskForRoomId} as SYNCED in local Room DB")
             }
         } else {
-            val error = result.exceptionOrNull() ?: Exception("Failed to sync room task completion ${completion.taskForRoomId}")
-            Log.e("RetryTaskCompForRoomUC", "Retry failed for completion ${completion.taskForRoomId}: ${error.message}")
-            throw error
+            val rawError = result.exceptionOrNull()?.message ?: ""
+            val handledStale = StaleHandler.handleStaleTaskCompletionForRoomError(rawError, completion.version, dao)
+            if (handledStale) {
+                Log.i("RetryTaskCompForRoomUC", "Stale room task completion resolved quietly in Room DB for taskForRoomId: ${completion.taskForRoomId}")
+            } else {
+                Log.e("RetryTaskCompForRoomUC", "Retry failed for completion ${completion.taskForRoomId}: $rawError")
+                throw Exception(rawError)
+            }
         }
     }
 }

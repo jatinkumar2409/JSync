@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jsync.core.helpers.ActiveRoomTracker
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
@@ -17,13 +18,15 @@ import com.example.jsync.data.room.entities.TaskForRoom
 import com.example.jsync.domain.tasksForRoom.usecases.AddTaskCompletionForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskCompletionForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase
+import com.example.jsync.domain.tasksForRoom.usecases.GetRoomCalendarDatesUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomServerUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateServerUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateUseCase
+import com.example.jsync.domain.tasksForRoom.usecases.MarkTaskForRoomCompletionUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.RetryTaskCompletionForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.RetryTaskForRoomUseCase
-import com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase
+import com.example.jsync.domain.tasksForRoom.usecases.RoomCalendarDates
 import com.example.jsync.domain.websockets.repo.WebSocketsRepo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,7 +49,7 @@ class RoomTasksViewModel(
     private val loadTasksForRoomByDateUseCase: LoadTasksForRoomByDateUseCase,
     private val loadTaskCompletionsForRoomUseCase: LoadTaskCompletionsForRoomUseCase,
     private val deleteTaskForRoomUseCase: DeleteTaskForRoomUseCase,
-    private val updateTaskForRoomUseCase: UpdateTaskForRoomUseCase,
+    private val markTaskForRoomCompletionUseCase: MarkTaskForRoomCompletionUseCase,
     private val addTaskCompletionForRoomUseCase: AddTaskCompletionForRoomUseCase,
     private val deleteTaskCompletionForRoomUseCase: DeleteTaskCompletionForRoomUseCase,
     private val retryTaskForRoomUseCase: RetryTaskForRoomUseCase,
@@ -57,7 +60,9 @@ class RoomTasksViewModel(
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
     private val networkObserver: NetworkObserver,
     private val webSocketsRepo: WebSocketsRepo,
-    private val prefDatastore: prefDatastore
+    private val prefDatastore: prefDatastore,
+    private val activeRoomTracker: ActiveRoomTracker,
+    private val getRoomCalendarDatesUseCase: GetRoomCalendarDatesUseCase
 ) : ViewModel() {
 
     val websocketState = webSocketsRepo.websocketState
@@ -76,6 +81,20 @@ class RoomTasksViewModel(
 
     private val _errorFlow = MutableSharedFlow<String>()
     val errorFlow: SharedFlow<String> = _errorFlow.asSharedFlow()
+
+    val calendarDates: StateFlow<RoomCalendarDates> = combine(
+        _currentRoomId,
+        prefDatastore.userId
+    ) { roomId, userId ->
+        roomId to (userId ?: "")
+    }.flatMapLatest { (roomId, userId) ->
+        if (roomId.isBlank()) flowOf(RoomCalendarDates())
+        else getRoomCalendarDatesUseCase.execute(roomId, userId)
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        RoomCalendarDates()
+    )
 
     private val rawTasksForSelectedDay = combine(_currentRoomId, _selectedDate) { roomId, date ->
         roomId to date
@@ -102,8 +121,9 @@ class RoomTasksViewModel(
     val tasksOfDate: StateFlow<List<TaskForUi>> = combine(
         rawTasksForSelectedDay,
         completionsForSelectedDay
-    ) { tasks, completions ->
-        tasks.map { task ->
+    ) { taskItems, completions ->
+        taskItems.map { item ->
+            val task = item.task
             val isRecurring = task.type == 2
             val completion = completions.firstOrNull { it.taskForRoomId == task.id }
             val isDone = if (isRecurring) (completion != null) else task.hasDone
@@ -128,7 +148,10 @@ class RoomTasksViewModel(
                 }
             }
 
-            task.toTaskForUi(syncState = computedSyncState).copy(hasDone = isDone)
+            task.toTaskForUi(syncState = computedSyncState).copy(
+                hasDone = isDone,
+                unreadDiscussionCount = item.unreadMessagesCount
+            )
         }
     }.stateIn(
         viewModelScope,
@@ -142,10 +165,28 @@ class RoomTasksViewModel(
 
     fun setRoomId(roomId: String) {
         _currentRoomId.value = roomId
+        activeRoomTracker.setCurrentRoomId(roomId)
     }
 
     fun selectDate(millis: Long) {
         _selectedDate.value = millis
+        activeRoomTracker.setCurrentDate(millis)
+    }
+
+    fun clearActiveRoom() {
+        activeRoomTracker.clear()
+    }
+
+    fun markTasksAsReadForDate(
+        roomId: String = _currentRoomId.value,
+        dateMillis: Long = _selectedDate.value
+    ) {
+        if (roomId.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val startOfDay = timeHelper.getStartOfDay(dateMillis)
+            val endOfDay = timeHelper.getEndOfDay(dateMillis)
+            taskForRoomDao.markTasksAsReadForRoomByDate(roomId, startOfDay, endOfDay)
+        }
     }
 
     fun observeNetwork() {
@@ -204,14 +245,12 @@ class RoomTasksViewModel(
             try {
                 val currentUserId = prefDatastore.userId.first() ?: ""
                 if (taskForRoom.type != 2) {
-                    // Default / Non-recurring task: update hasDone field on TaskForRoom entity
-                    val updatedTask = taskForRoom.copy(
-                        hasDone = isCompleted,
-                        version = taskForRoom.version + 1L,
-                        updatedAt = System.currentTimeMillis(),
-                        syncState = SYNC_STATE.TO_BE_UPDATED
-                    )
-                    updateTaskForRoomUseCase.execute(updatedTask)
+                    // Default / Non-recurring task: mark or unmark completion via dedicated UseCase
+                    if (isCompleted) {
+                        markTaskForRoomCompletionUseCase.markAsCompleted(taskForRoom)
+                    } else {
+                        markTaskForRoomCompletionUseCase.unmarkAsCompleted(taskForRoom)
+                    }
                 } else {
                     // Recurring task (type == 2): create/delete TaskCompletionForRoom record
                     if (isCompleted) {
@@ -252,7 +291,7 @@ class RoomTasksViewModel(
     }
 
     fun getRawRoomTaskById(taskId: String): TaskForRoom? {
-        return rawTasksForSelectedDay.value.firstOrNull { it.id == taskId }
+        return rawTasksForSelectedDay.value.firstOrNull { it.task.id == taskId }?.task
     }
 
     fun addTag(tag: String) {

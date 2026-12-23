@@ -230,32 +230,43 @@ class AddOrEditTaskViewModel(
 
                 if (currentState.isEditMode) {
                     updateTaskForRoomUseCase.execute(taskEntity)
+
+                    // Handle task assignments if user is allowed to assign tasks
+                    if (currentState.canAssignTask) {
+                        val newlyAssigned = currentState.selectedAssignedMemberIds - currentState.initialAssignedMemberIds
+                        val removedAssigned = currentState.initialAssignedMemberIds - currentState.selectedAssignedMemberIds
+
+                        newlyAssigned.forEach { assigneeId ->
+                            val assigneeEntity = taskRoomTools.buildAssigneeEntity(
+                                taskRoomId = currentState.roomId,
+                                taskForRoomId = taskEntity.id,
+                                assigneeId = assigneeId
+                            )
+                            assignUserToTaskUseCase.execute(assigneeEntity)
+                        }
+
+                        removedAssigned.forEach { assigneeId ->
+                            val assigneeEntity = taskRoomTools.buildAssigneeEntity(
+                                taskRoomId = currentState.roomId,
+                                taskForRoomId = taskEntity.id,
+                                assigneeId = assigneeId
+                            )
+                            removeTaskAssignmentUseCase.execute(assigneeEntity)
+                        }
+                    }
                 } else {
-                    addTaskForRoomUseCase.execute(taskEntity)
-                }
-
-                // Handle task assignments if user is allowed to assign tasks
-                if (currentState.canAssignTask) {
-                    val newlyAssigned = currentState.selectedAssignedMemberIds - currentState.initialAssignedMemberIds
-                    val removedAssigned = currentState.initialAssignedMemberIds - currentState.selectedAssignedMemberIds
-
-                    newlyAssigned.forEach { assigneeId ->
-                        val assigneeEntity = taskRoomTools.buildAssigneeEntity(
-                            taskRoomId = currentState.roomId,
-                            taskForRoomId = taskEntity.id,
-                            assigneeId = assigneeId
-                        )
-                        assignUserToTaskUseCase.execute(assigneeEntity)
+                    val assigneeEntities = if (currentState.canAssignTask) {
+                        currentState.selectedAssignedMemberIds.map { assigneeId ->
+                            taskRoomTools.buildAssigneeEntity(
+                                taskRoomId = currentState.roomId,
+                                taskForRoomId = taskEntity.id,
+                                assigneeId = assigneeId
+                            )
+                        }
+                    } else {
+                        emptyList()
                     }
-
-                    removedAssigned.forEach { assigneeId ->
-                        val assigneeEntity = taskRoomTools.buildAssigneeEntity(
-                            taskRoomId = currentState.roomId,
-                            taskForRoomId = taskEntity.id,
-                            assigneeId = assigneeId
-                        )
-                        removeTaskAssignmentUseCase.execute(assigneeEntity)
-                    }
+                    addTaskForRoomUseCase.execute(taskEntity, assigneeEntities)
                 }
 
                 _uiState.update { it.copy(isSaving = false, isSaveSuccess = true) }

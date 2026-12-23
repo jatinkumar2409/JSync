@@ -16,6 +16,8 @@ data class RoomSyncDataDTO(
     val roomMembers: List<RoomMemberWithUserInfoDTO> = emptyList(),
     @JsonNames("task_assignments", "taskAssignments")
     val taskAssignments: List<TaskForRoomAssigneeDTO> = emptyList(),
+    @JsonNames("task_discussion_messages", "taskDiscussionMessages")
+    val taskDiscussionMessages: List<TaskForRoomDiscussionMessageDTO> = emptyList(),
     @JsonNames("max_seq", "maxSeq")
     val maxSeq: Long = 0L
 )

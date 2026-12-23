@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.TokenAuthenticator
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletionForRoom
@@ -18,13 +19,13 @@ class DeleteTaskCompletionForRoomUseCase(
     suspend fun execute(completion: TaskCompletionForRoom) {
         try {
             val existing = taskCompletionForRoomDao.getTaskCompletionForRoomById(completion.taskForRoomId)
-            val currentVersion = existing?.version ?: completion.version
 
             if (existing?.syncState == SYNC_STATE.TO_BE_CREATED) {
                 taskCompletionForRoomDao.deleteTaskCompletionForRoom(completion)
             } else {
+                val targetCompletion = existing ?: completion
                 val deletedCompletion = completion.copy(
-                    version = currentVersion + 1L,
+                    version = nextLocalVersion(targetCompletion.syncState, targetCompletion.version),
                     syncState = SYNC_STATE.TO_BE_DELETED
                 )
                 Log.i("DeleteTaskCompForRoom", "1. Marking TaskCompletionForRoom as TO_BE_DELETED in SQLite Room DB: taskForRoomId=${deletedCompletion.taskForRoomId}")

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Query
 import androidx.room.Upsert
+import com.example.jsync.data.models.RoomUnreadCount
 import com.example.jsync.data.room.entities.TaskForRoom
 import kotlinx.coroutines.flow.Flow
 
@@ -29,6 +30,41 @@ interface TaskForRoomDao {
 
     @Query("UPDATE taskForRooms SET syncState = 'SYNCED' WHERE id = :id AND version = :expectedVersion")
     suspend fun markSyncedIfUnchanged(id: String, expectedVersion: Long)
+
+    @Query("SELECT taskRoomId, COUNT(*) AS unreadCount FROM taskForRooms WHERE hasRead = 0 AND isDeleted = 0 GROUP BY taskRoomId")
+    fun getUnreadTaskCountsByRoom(): Flow<List<RoomUnreadCount>>
+
+    @Query("UPDATE taskForRooms SET hasRead = 1 WHERE id IN (:taskIds)")
+    suspend fun markTasksAsRead(taskIds: List<String>)
+
+    @Query("UPDATE taskForRooms SET hasRead = 1 WHERE taskRoomId = :taskRoomId AND hasRead = 0 AND belongsToDate BETWEEN :startOfDay AND :endOfDay")
+    suspend fun markTasksAsReadForRoomByDate(taskRoomId: String, startOfDay: Long, endOfDay: Long)
+
+    @Query(
+        """
+        SELECT DISTINCT belongsToDate
+        FROM taskForRooms
+        WHERE taskRoomId = :taskRoomId
+          AND hasRead = 0
+          AND isDeleted = 0
+        """
+    )
+    fun getUnreadTaskDatesForRoom(taskRoomId: String): Flow<List<Long>>
+
+    @Query(
+        """
+        SELECT DISTINCT t.belongsToDate
+        FROM taskForRooms t
+        INNER JOIN taskForRoomAssignees a
+            ON t.id = a.taskForRoomId
+            AND t.taskRoomId = a.taskRoomId
+        WHERE t.taskRoomId = :taskRoomId
+          AND a.assigneeId = :userId
+          AND t.isDeleted = 0
+          AND a.syncState != 'TO_BE_DELETED'
+        """
+    )
+    fun getAssignedTaskDatesForRoom(taskRoomId: String, userId: String): Flow<List<Long>>
 
     @Query("DELETE FROM taskForRooms WHERE id = :id")
     suspend fun deleteTaskForRoomById(id: String)

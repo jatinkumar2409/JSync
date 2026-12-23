@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1086511743363",
+    "project_id": "jsync-1bada",
+    "storage_bucket": "jsync-1bada.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1086511743363:android:dd1f990684e000772876b6",
+        "android_client_info": {
+          "package_name": "com.example.jsync"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBMUREBt8lESFdHo_Yvz7WXq4suNksSGeI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

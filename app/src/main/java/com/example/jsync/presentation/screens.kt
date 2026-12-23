@@ -1,6 +1,7 @@
 package com.example.jsync.presentation
 
 import androidx.navigation3.runtime.NavKey
+import com.example.jsync.core.helpers.AgentSource
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -16,10 +17,16 @@ data object SettingsScreen : NavKey
 data object AboutScreen : NavKey
 
 @Serializable
-data object ModelDownloaderScreen : NavKey
+data class ModelDownloaderScreen(
+    val source: AgentSource = AgentSource.PERSONAL_TASKS,
+    val roomId: String? = null
+) : NavKey
 
 @Serializable
-data object AgentConversationScreen : NavKey
+data class AgentConversationScreen(
+    val source: AgentSource = AgentSource.PERSONAL_TASKS,
+    val roomId: String? = null
+) : NavKey
 
 @Serializable
 data object PersonalTasksScreen : NavKey

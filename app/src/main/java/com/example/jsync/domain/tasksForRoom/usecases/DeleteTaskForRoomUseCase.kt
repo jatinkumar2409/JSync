@@ -4,6 +4,7 @@ import android.util.Log
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.TokenAuthenticator
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.data.room.Daos.TaskForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskForRoom
@@ -13,18 +14,21 @@ class DeleteTaskForRoomUseCase(
     private val taskForRoomRepo: TaskForRoomRepository,
     private val taskForRoomDao: TaskForRoomDao,
     private val tokenAuthenticator: TokenAuthenticator,
-    private val syncSchedular: SyncSchedular
+    private val syncSchedular: SyncSchedular,
+    private val permissionGuard: RoomTaskPermissionGuard
 ) {
     suspend fun execute(taskForRoom: TaskForRoom) {
         try {
+            permissionGuard.requireCanManageTasks(taskForRoom.taskRoomId, action = "delete")
+
             val existing = taskForRoomDao.getTaskForRoomById(taskForRoom.id)
-            val currentVersion = existing?.version ?: taskForRoom.version
 
             if (existing?.syncState == SYNC_STATE.TO_BE_CREATED) {
                 taskForRoomDao.deleteTaskForRoom(taskForRoom)
             } else {
+                val targetTask = existing ?: taskForRoom
                 val deletedRoomTask = taskForRoom.copy(
-                    version = currentVersion + 1L,
+                    version = nextLocalVersion(targetTask.syncState, targetTask.version),
                     syncState = SYNC_STATE.TO_BE_DELETED,
                     updatedAt = System.currentTimeMillis()
                 )

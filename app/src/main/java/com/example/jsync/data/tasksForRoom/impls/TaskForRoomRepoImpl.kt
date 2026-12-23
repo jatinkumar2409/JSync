@@ -3,6 +3,7 @@ package com.example.jsync.data.tasksForRoom.impls
 import android.util.Log
 import com.example.jsync.core.helpers.GetClient
 import com.example.jsync.core.helpers.manageToken
+import com.example.jsync.data.models.CreateTaskForRoomDTO
 import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.TaskForRoomAssigneeDTO
 import com.example.jsync.data.models.TaskForRoomDTO
@@ -30,13 +31,13 @@ class TaskForRoomRepoImpl(
         socketTimeout = 30_000L
     )
 
-    override suspend fun addTaskForRoom(taskForRoomDTO: TaskForRoomDTO): Result<Boolean> {
+    override suspend fun addTaskForRoom(createTaskForRoomDTO: CreateTaskForRoomDTO): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.post("/add_task_for_room") {
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
-                setBody(taskForRoomDTO)
+                setBody(createTaskForRoomDTO)
             }
             if (response.status.isSuccess()) {
                 Result.success(true)

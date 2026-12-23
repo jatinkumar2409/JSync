@@ -71,7 +71,7 @@ val domainModule = module {
         GetTasksOfDateUseCase(get())
     }
     single {
-        com.example.jsync.domain.rooms.usecases.LoadRoomsUseCase(get())
+        com.example.jsync.domain.rooms.usecases.LoadRoomsUseCase(get(), get())
     }
     single {
         com.example.jsync.domain.rooms.usecases.LoadRoomsFromServerUseCase(get(), get(), get())
@@ -95,13 +95,19 @@ val domainModule = module {
         com.example.jsync.domain.tasksForRoom.usecases.RetryTaskAssigneeForRoomUseCase(get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomUseCase(get(), get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.RoomTaskPermissionGuard(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase(get(), get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomUseCase(get(), get(), get(), get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase(get(), get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase(get(), get(), get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase(get(), get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.MarkTaskForRoomCompletionUseCase(get(), get(), get(), get(), get(), get())
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.AddTaskCompletionForRoomUseCase(get(), get(), get(), get())
@@ -110,16 +116,31 @@ val domainModule = module {
         com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskCompletionForRoomUseCase(get(), get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.AssignUserToTaskUseCase(get(), get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.RetryTaskDiscussionMessageForRoomUseCase(get(), get(), get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.RemoveTaskAssignmentUseCase(get(), get(), get(), get())
+        com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomDiscussionMessageUseCase(get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomDiscussionMessageUseCase(get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomDiscussionMessageUseCase(get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.AssignUserToTaskUseCase(get(), get(), get(), get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.RemoveTaskAssignmentUseCase(get(), get(), get(), get(), get())
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.GetTasksForRoomUseCase(get())
     }
     single {
-        com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateUseCase(get())
+        com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateUseCase(get(), get())
+    }
+    single {
+        com.example.jsync.domain.tasksForRoom.usecases.GetRoomCalendarDatesUseCase(get())
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomUseCase(get())
@@ -135,7 +156,7 @@ val domainModule = module {
     }
     single {
         com.example.jsync.domain.sync.usecases.SyncRoomsUseCase(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
 }

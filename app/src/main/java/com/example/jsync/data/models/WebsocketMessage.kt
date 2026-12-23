@@ -44,36 +44,35 @@ data class DeleteTaskCompletionMessage(
 @SerialName("add_task_for_room")
 data class AddTaskForRoomMessage(
     val taskRoomId: String,
-    val task: TaskDTO
+    val task: TaskForRoomDTO
 ) : WebsocketMessage
 
 @Serializable
 @SerialName("update_task_for_room")
 data class UpdateTaskForRoomMessage(
     val taskRoomId: String,
-    val task: TaskDTO
+    val task: TaskForRoomDTO
 ) : WebsocketMessage
-
 
 @Serializable
 @SerialName("delete_task_for_room")
 data class DeleteTaskForRoomMessage(
     val taskRoomId: String,
-    val task: TaskDTO
+    val task: TaskForRoomDTO
 ) : WebsocketMessage
 
 @Serializable
 @SerialName("add_task_completion_for_room")
 data class AddTaskCompletionForRoomMessage(
     val taskRoomId: String,
-    val taskCompletion: TaskCompletionDTO
+    val taskCompletion: TaskCompletionForRoomDTO
 ) : WebsocketMessage
 
 @Serializable
 @SerialName("delete_task_completion_for_room")
 data class DeleteTaskCompletionForRoomMessage(
     val taskRoomId: String,
-    val taskCompletion: TaskCompletionDTO
+    val taskCompletion: TaskCompletionForRoomDTO
 ) : WebsocketMessage
 
 @Serializable
@@ -170,3 +169,27 @@ data object PingMessage : WebsocketMessage
 @Serializable
 @SerialName("pong")
 data object PongMessage : WebsocketMessage
+
+@Serializable
+@SerialName("add_task_for_room_discussion_message")
+data class AddTaskForRoomDiscussionMessageMessage(
+    val taskRoomId: String,
+    val discussionMessage: TaskForRoomDiscussionMessageDTO,
+    val excludeIds: List<String>? = null
+) : WebsocketMessage
+
+@Serializable
+@SerialName("update_task_for_room_discussion_message")
+data class UpdateTaskForRoomDiscussionMessageMessage(
+    val taskRoomId: String,
+    val discussionMessage: TaskForRoomDiscussionMessageDTO,
+    val excludeIds: List<String>? = null
+) : WebsocketMessage
+
+@Serializable
+@SerialName("delete_task_for_room_discussion_message")
+data class DeleteTaskForRoomDiscussionMessageMessage(
+    val taskRoomId: String,
+    val discussionMessage: TaskForRoomDiscussionMessageDTO,
+    val excludeIds: List<String>? = null
+) : WebsocketMessage

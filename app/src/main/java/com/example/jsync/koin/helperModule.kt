@@ -1,5 +1,8 @@
 package com.example.jsync.koin
 
+import com.example.jsync.core.helpers.ActiveRoomTracker
+import com.example.jsync.core.helpers.AgentContextHolder
+import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.SyncSchedular
@@ -8,6 +11,7 @@ import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.tools.MainTasksTools
+import com.example.jsync.core.tools.TaskForRoomTools
 import org.koin.androidx.workmanager.dsl.worker
 import org.koin.dsl.module
 
@@ -31,7 +35,7 @@ val helperModule = module {
     }
     worker {
         com.example.jsync.core.helpers.SyncWorkerForRoomTasks(
-            get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
     single {
@@ -52,5 +56,37 @@ val helperModule = module {
     }
     single {
         com.example.jsync.core.tools.TaskRoomTools(get())
+    }
+    single {
+        TaskForRoomTools(
+            addTaskForRoomUseCase = get(),
+            updateTaskForRoomUseCase = get(),
+            deleteTaskForRoomUseCase = get(),
+            markTaskForRoomCompletionUseCase = get(),
+            getTasksForRoomUseCase = get(),
+            loadTasksForRoomByDateUseCase = get(),
+            loadTaskCompletionsForRoomUseCase = get(),
+            addTaskCompletionForRoomUseCase = get(),
+            deleteTaskCompletionForRoomUseCase = get(),
+            assignUserToTaskUseCase = get(),
+            removeTaskAssignmentUseCase = get(),
+            taskRoomDao = get(),
+            taskForRoomDao = get(),
+            taskCompletionForRoomDao = get(),
+            taskAssigneeForRoomDao = get(),
+            taskRoomMemberDao = get(),
+            roomUserDao = get(),
+            taskRoomTools = get(),
+            dataStore = get()
+        )
+    }
+    single {
+        FirebaseHelper(get())
+    }
+    single {
+        ActiveRoomTracker()
+    }
+    single {
+        AgentContextHolder(get(), get(), get(), get(), get(), get(), get())
     }
 }

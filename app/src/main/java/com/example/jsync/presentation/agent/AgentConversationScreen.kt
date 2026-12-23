@@ -1,5 +1,6 @@
 package com.example.jsync.presentation.agent
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.jsync.core.helpers.AgentSource
 import com.example.jsync.data.models.ModelState
 import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
@@ -63,6 +65,8 @@ import org.koin.androidx.compose.koinViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AgentConversationScreen(
+    source: AgentSource = AgentSource.PERSONAL_TASKS,
+    roomId: String? = null,
     onBack: (() -> Unit)? = null,
     viewModel: AgentConversationViewModel = koinViewModel()
 ) {
@@ -72,6 +76,19 @@ fun AgentConversationScreen(
     val isDark = isSystemInDarkTheme()
 
     val listState = rememberLazyListState()
+
+    val handleBack: () -> Unit = {
+        viewModel.clearSource()
+        onBack?.invoke()
+    }
+
+    BackHandler(enabled = onBack != null) {
+        handleBack()
+    }
+
+    LaunchedEffect(source, roomId) {
+        viewModel.setSource(source, roomId)
+    }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
         if (messages.isNotEmpty()) {
@@ -121,7 +138,7 @@ fun AgentConversationScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
+                        IconButton(onClick = handleBack) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back"
@@ -159,7 +176,7 @@ fun AgentConversationScreen(
                     .weight(1f)
             ) {
                 if (messages.isEmpty()) {
-                    EmptyChatPlaceholder(modelState = modelState)
+                    EmptyChatPlaceholder(modelState = modelState, source = source)
                 } else {
                     LazyColumn(
                         state = listState,
@@ -345,7 +362,7 @@ private fun ChatMessageItem(message: ChatMessage) {
 }
 
 @Composable
-private fun EmptyChatPlaceholder(modelState: ModelState) {
+private fun EmptyChatPlaceholder(modelState: ModelState, source: AgentSource) {
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -393,16 +410,27 @@ private fun EmptyChatPlaceholder(modelState: ModelState) {
                 Spacer(modifier = Modifier.height(18.dp))
 
                 Text(
-                    text = "How can I help you today?",
+                    text = if (source == AgentSource.TASK_ROOMS) {
+                        "How can I help with this room?"
+                    } else {
+                        "How can I help you today?"
+                    },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSystemInDarkTheme()) Color.White else Color.Black
+                    color = if (isSystemInDarkTheme()) Color.White else Color.Black,
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                val examplesText = if (source == AgentSource.TASK_ROOMS) {
+                    "Try asking:\n• \"Show tasks in this room for today\"\n• \"Add a high priority task to review PR\"\n• \"Assign Alex to task review PR\""
+                } else {
+                    "Try asking:\n• \"Add a high priority task to study Kotlin at 5 PM\"\n• \"Show me all my active tasks\"\n• \"Mark task study Kotlin as completed\""
+                }
+
                 Text(
-                    text = "Try asking:\n• \"Add a high priority task to study Kotlin at 5 PM\"\n• \"Show me all my active tasks\"\n• \"Mark task study Kotlin as completed\"",
+                    text = examplesText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Normal,
                     lineHeight = 22.sp,

@@ -3,6 +3,7 @@ package com.example.jsync.presentation.rooms.myrooms
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jsync.core.helpers.toTaskRoomDto
+import com.example.jsync.data.models.uiStates.MyRoomUiModel
 import com.example.jsync.data.models.uiStates.MyRoomsUiState
 import com.example.jsync.domain.rooms.usecases.LoadRoomsUseCase
 import kotlinx.coroutines.Dispatchers
@@ -35,11 +36,16 @@ class MyRoomsViewModel(
                         )
                     }
                 }
-                .collect { roomEntities ->
-                    val roomDtos = roomEntities.map { it.toTaskRoomDto() }
+                .collect { roomItems ->
+                    val roomUiModels = roomItems.map { item ->
+                        MyRoomUiModel(
+                            room = item.room.toTaskRoomDto(),
+                            unreadUpdatesCount = item.unreadTasksCount
+                        )
+                    }
                     uiState_.update {
                         it.copy(
-                            rooms = roomDtos,
+                            rooms = roomUiModels,
                             isLoading = false,
                             error = null
                         )

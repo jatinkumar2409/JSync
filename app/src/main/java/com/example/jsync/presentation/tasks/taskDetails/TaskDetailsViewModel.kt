@@ -3,6 +3,7 @@ package com.example.jsync.presentation.tasks.taskDetails
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jsync.core.helpers.ActiveRoomTracker
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
@@ -10,6 +11,7 @@ import com.example.jsync.data.room.Daos.TaskCompletionDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
+import com.example.jsync.data.room.Daos.TaskForRoomDiscussionMessageDao
 import com.example.jsync.data.room.Daos.TaskRoomDao
 import com.example.jsync.data.room.entities.RoomUser
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -73,12 +75,14 @@ class TaskDetailsViewModel(
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
     private val taskRoomDao: TaskRoomDao,
     private val roomUserDao: RoomUserDao,
+    private val taskForRoomDiscussionMessageDao: TaskForRoomDiscussionMessageDao,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val deleteTaskForRoomUseCase: DeleteTaskForRoomUseCase,
     private val addTaskCompletionForRoomUseCase: AddTaskCompletionForRoomUseCase,
     private val deleteTaskCompletionForRoomUseCase: DeleteTaskCompletionForRoomUseCase,
     private val taskCompletionRepo: TaskCompletionRepo,
-    private val prefDatastore: prefDatastore
+    private val prefDatastore: prefDatastore,
+    private val activeRoomTracker: ActiveRoomTracker
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TaskDetailsUiState())
@@ -93,6 +97,7 @@ class TaskDetailsViewModel(
                 _uiState.update { it.copy(isLoading = true, taskId = taskId, roomId = roomId) }
 
                 if (!roomId.isNullOrBlank()) {
+                    activeRoomTracker.setCurrentTaskForRoomId(taskId)
                     // Load Room Task
                     val roomTask = taskForRoomDao.getTaskForRoomById(taskId)
                     val roomInfo = taskRoomDao.getTaskRoomById(roomId)
@@ -216,6 +221,17 @@ class TaskDetailsViewModel(
                 Log.e("TaskDetailsVM", "Error toggling completion: ${e.message}", e)
                 _errorFlow.emit(e.message ?: "Failed to toggle task completion")
             }
+        }
+    }
+
+    fun clearCurrentTaskId() {
+        activeRoomTracker.clearCurrentTaskForRoomId()
+    }
+
+    fun markDiscussionMessagesAsRead(taskId: String) {
+        if (taskId.isBlank()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            taskForRoomDiscussionMessageDao.markMessagesAsReadForTask(taskId)
         }
     }
 

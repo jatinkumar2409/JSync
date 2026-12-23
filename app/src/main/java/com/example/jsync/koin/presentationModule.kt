@@ -7,6 +7,7 @@ import com.example.jsync.presentation.personalTasks.TaskCompletionsViewModel
 import com.example.jsync.presentation.personalTasks.TasksViewModel
 import com.example.jsync.presentation.model.ModelDownloaderViewModel
 import com.example.jsync.presentation.settings.SettingsViewModel
+import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val presentationModule = module {
@@ -28,8 +29,8 @@ val presentationModule = module {
     single {
         ModelDownloaderViewModel(get())
     }
-    single {
-        AgentConversationViewModel(get())
+    viewModel {
+        AgentConversationViewModel(get(), get())
     }
     single {
         com.example.jsync.presentation.rooms.myrooms.MyRoomsViewModel(get())
@@ -45,7 +46,7 @@ val presentationModule = module {
     }
     single {
         com.example.jsync.presentation.rooms.roomTasks.RoomTasksViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
     single {
@@ -60,7 +61,12 @@ val presentationModule = module {
     }
     single {
         com.example.jsync.presentation.tasks.taskDetails.TaskDetailsViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
+    }
+    single {
+        com.example.jsync.presentation.tasks.taskDetails.TaskDiscussionViewModel(
+            get(), get(), get(), get(), get(), get(), get()
         )
     }
 }
