@@ -3,12 +3,10 @@ package com.example.jsync.core.tools
 import android.util.Log
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
-import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
 import com.example.jsync.data.room.Daos.TaskRoomDao
-import com.example.jsync.data.room.Daos.TaskRoomMemberDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletionForRoom
 import com.example.jsync.data.room.entities.TaskForRoom
@@ -50,8 +48,6 @@ class TaskForRoomTools(
     private val taskForRoomDao: TaskForRoomDao,
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
-    private val taskRoomMemberDao: TaskRoomMemberDao,
-    private val roomUserDao: RoomUserDao,
     private val taskRoomTools: TaskRoomTools,
     private val dataStore: prefDatastore
 ) : ToolSet {
@@ -147,39 +143,7 @@ class TaskForRoomTools(
         return "• \"${task.taskName}\" | Status: $statusText | Priority: $priorityText$dueText$contextText$tagsText$unreadText [Task ID: ${task.id}, Room ID: ${task.taskRoomId}]"
     }
 
-    @Tool(description = "Lists members of the current active room with their userId, name, email, and admin status. Call this before assigning a user to a task so you have the exact assigneeId.")
-    fun getRoomMembers(
-        @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = ""
-    ): String {
-        return try {
-            if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
-            }
-            runBlocking(Dispatchers.IO) {
-                val (room, roomErr) = requireValidRoom(taskRoomId)
-                if (roomErr != null || room == null) return@runBlocking roomErr ?: "Error: Room not found."
-
-                val members = taskRoomMemberDao.getMembersForRoom(room.id).first()
-                if (members.isEmpty()) {
-                    return@runBlocking "No members found in room '${room.title}'."
-                }
-                val userIds = members.map { it.memberId }.distinct()
-                val users = roomUserDao.getUsersByIdsList(userIds).associateBy { it.userId }
-                members.joinToString("\n") { member ->
-                    val user = users[member.memberId]
-                    val name = user?.name?.ifBlank { "Unknown" } ?: "Unknown"
-                    val email = user?.email ?: ""
-                    val role = if (member.isAdmin) "Admin" else "Member"
-                    "• $name ($email) | Role: $role [User ID: ${member.memberId}]"
-                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "getRoomMembers error", e)
-            "Failed to load room members: ${e.localizedMessage ?: "Unknown error"}"
-        }
-    }
-
-    @Tool(description = "Creates a new task inside the current active room, optionally with assignees. Always uses the current active room ID.")
+    @Tool(description = "Creates a new TASK (not a room) inside the current active room, optionally with assignees. Never call this when the user asks to create or join a room.")
     fun createTaskForRoom(
         @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = "",
         @ToolParam(description = "Title or name of the task.") taskName: String,
@@ -428,7 +392,7 @@ class TaskForRoomTools(
         }
     }
 
-    @Tool(description = "Assigns a room member to an existing task in the current active room. Requires exact taskForRoomId and assigneeId from getRoomMembers.")
+    @Tool(description = "Assigns a room member to an existing task in the current active room. Requires exact taskForRoomId and assigneeId from the active room members list in the system prompt.")
     fun assignUserToRoomTask(
         @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = "",
         @ToolParam(description = "Exact ID of the room task.") taskForRoomId: String,
@@ -439,7 +403,7 @@ class TaskForRoomTools(
                 ?: return "Error: User is not authenticated. User ID is empty."
 
             if (assigneeId.isBlank()) {
-                return "Error: 'assigneeId' is required. Call getRoomMembers first to obtain the member's user ID."
+                return "Error: 'assigneeId' is required. Use an exact User ID from the Active Room Members list in the system prompt."
             }
 
             runBlocking(Dispatchers.IO) {

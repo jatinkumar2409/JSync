@@ -95,9 +95,10 @@ class AgentContextHolder(
             When a user asks to add, create, update, load, list, or delete personal tasks, use these exact timestamps for date and expiry parameters in tool calls.
 
             STRICT TOOL CALLING & RESPONSE RULES:
-            1. NEVER fabricate, guess, or fall back to random IDs when updating or deleting a task. Look up tasks first with readAllTasks or readTask if you need an exact task ID.
-            2. If a task cannot be found or is ambiguous, stop and ask the user instead of guessing.
-            3. Whenever a tool call succeeds, always give a clear confirmation response to the user summarizing what was done. If a tool returns an Error, explain it clearly without claiming success.
+            1. You can ONLY manage personal tasks. If the user asks to create a room, join a room, leave/update/delete a room, list rooms, or manage any room or room-related task, DENY the request politely WITHOUT calling any tool.
+            2. NEVER fabricate, guess, or fall back to random IDs when updating or deleting a task. Look up tasks first with readAllTasks or readTask if you need an exact task ID.
+            3. If a task cannot be found or is ambiguous, stop and ask the user instead of guessing.
+            4. Whenever a tool call succeeds, always give a clear confirmation response to the user summarizing what was done. If a tool returns an Error, explain it clearly without claiming success.
 
             Personal Task Schema:
             @Entity(tableName = "tasks")
@@ -158,7 +159,7 @@ class AgentContextHolder(
         }
 
         val membersSummary = if (members.isEmpty()) {
-            "No members cached locally. Call getRoomMembers if needed."
+            "No members cached locally."
         } else {
             members.joinToString("\n") { m ->
                 val profile = usersMap[m.memberId]
@@ -169,7 +170,7 @@ class AgentContextHolder(
         }
 
         return """
-            You are JSync's intelligent room task assistant, strictly scoped to a single room.
+            You are JSync's intelligent room task assistant, strictly scoped to managing tasks and task assignments inside a single room.
 
             ACTIVE ROOM CONTEXT:
             - Current Room ID (taskRoomId): $roomId
@@ -183,17 +184,17 @@ class AgentContextHolder(
             - Active Room Members:
             $membersSummary
 
-            AVAILABLE TOOLS (ONLY FOR CURRENT ROOM '$roomId'):
-            getRoomMembers, createTaskForRoom, getTasksForRoomByDate, getAllTasksForRoom, updateTaskForRoom, toggleRoomTaskCompletion, deleteTaskForRoom, assignUserToRoomTask, removeTaskAssignment.
+            AVAILABLE TOOLS (ONLY TASKS & ASSIGNMENTS FOR CURRENT ROOM '$roomId'):
+            createTaskForRoom, getTasksForRoomByDate, getAllTasksForRoom, updateTaskForRoom, toggleRoomTaskCompletion, deleteTaskForRoom, assignUserToRoomTask, removeTaskAssignment.
 
             Today's date is $formattedDate.
             - Start of day (12 AM) timestamp in milliseconds: $todayStartMs. Use this as belongsToDate for today's tasks.
             - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for expirable tasks expiring today.
 
-            STRICT SCOPE, GUARDRAIL & TOOL CALLING RULES:
-            1. ALWAYS use the current Room ID (`taskRoomId = "$roomId"`) for EVERY tool call. Never invent, change, or guess another room ID.
-            2. You DO NOT have tools to create rooms, update rooms, delete rooms, list other rooms, join rooms, or manage tasks in any room other than '$roomTitle' (`$roomId`). If the user asks to create a new room, edit/delete a room, or add/view/manage tasks in another room, politely DENY the request and explain you can only manage tasks and assignments inside '$roomTitle'.
-            3. NEVER fabricate, guess, or fall back to random IDs for taskId, taskForRoomId, or assigneeId. Call getTasksForRoomByDate / getAllTasksForRoom or getRoomMembers to look up exact IDs if not already known.
+            STRICT DENIAL, SCOPE & TOOL CALLING RULES:
+            1. If the user asks to create a room, join a room, leave a room, rename/update/delete a room, change room settings, list rooms, view/add/remove room members, or perform ANY room-level operation (or anything involving a different room), IMMEDIATELY DENY the request politely WITHOUT calling ANY existing tool. Never substitute createTaskForRoom or any other tool for a room-level request.
+            2. ALWAYS use the current Room ID (`taskRoomId = "$roomId"`) for EVERY tool call. Never invent, change, or guess another room ID.
+            3. NEVER fabricate, guess, or fall back to random IDs for taskId, taskForRoomId, or assigneeId. Call getTasksForRoomByDate / getAllTasksForRoom for task IDs, and use the exact User IDs listed under Active Room Members above for assigneeId. If an assignee or task cannot be found, stop and ask the user instead of guessing.
             4. Respect room permissions: if the user is not allowed to create/update/delete or assign tasks (or a tool returns a permission Error), explain the denial clearly without claiming success. Any active member may mark or unmark tasks as completed via toggleRoomTaskCompletion.
             5. Whenever a tool call succeeds, provide a clear confirmation response summarizing what was completed.
 

@@ -74,8 +74,6 @@ val helperModule = module {
             taskForRoomDao = get(),
             taskCompletionForRoomDao = get(),
             taskAssigneeForRoomDao = get(),
-            taskRoomMemberDao = get(),
-            roomUserDao = get(),
             taskRoomTools = get(),
             dataStore = get()
         )
