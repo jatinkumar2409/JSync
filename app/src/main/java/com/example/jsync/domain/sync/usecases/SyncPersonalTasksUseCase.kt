@@ -32,45 +32,7 @@ class SyncPersonalTasksUseCase(
             }
 
             syncResult.onSuccess { data ->
-                val toBeDeletedTasks = prefDatastore.getToBeDeletedTasks().first()
-                val toBeDeletedCompletions = prefDatastore.getToBeDeletedTaskCompletions().first()
-
-                // Process Tasks with Version Conflict Resolution
-                data.tasks.forEach { remoteTaskDto ->
-                    if (remoteTaskDto.isDeleted) {
-                        if (remoteTaskDto.id in toBeDeletedTasks) {
-                            prefDatastore.removeToBeDeletedTasks(remoteTaskDto.id)
-                        }
-                        taskDao.deleteTask(remoteTaskDto.toTaskEntity())
-                    } else if (remoteTaskDto.id !in toBeDeletedTasks) {
-                        val localTask = taskDao.getTaskById(remoteTaskDto.id)
-                        if (localTask == null || remoteTaskDto.version >= localTask.version) {
-                            taskDao.upsertTask(remoteTaskDto.toTaskEntity(SYNC_STATE.SYNCED))
-                            Log.d("SyncPersonalTasksUC", "Upserted remote task ${remoteTaskDto.id} (remote v${remoteTaskDto.version} >= local v${localTask?.version ?: -1})")
-                        } else {
-                            Log.d("SyncPersonalTasksUC", "Retained local task ${remoteTaskDto.id} (local v${localTask.version} > remote v${remoteTaskDto.version})")
-                        }
-                    }
-                }
-
-                // Process Task Completions with Version Conflict Resolution
-                data.taskCompletions.forEach { remoteCompletionDto ->
-                    if (remoteCompletionDto.isDeleted) {
-                        if (remoteCompletionDto.id in toBeDeletedCompletions) {
-                            prefDatastore.removeToBeDeletedTaskCompletions(remoteCompletionDto.id)
-                        }
-                        taskCompletionDao.deleteTaskCompletion(remoteCompletionDto.toTaskCompletion())
-                    } else if (remoteCompletionDto.id !in toBeDeletedCompletions) {
-                        val localCompletion = taskCompletionDao.getTaskCompletionById(remoteCompletionDto.id)
-                        if (localCompletion == null || remoteCompletionDto.version >= localCompletion.version) {
-                            taskCompletionDao.upsertTaskCompletion(remoteCompletionDto.toTaskCompletion(SYNC_STATE.SYNCED))
-                            Log.d("SyncPersonalTasksUC", "Upserted remote completion ${remoteCompletionDto.id} (remote v${remoteCompletionDto.version} >= local v${localCompletion?.version ?: -1})")
-                        } else {
-                            Log.d("SyncPersonalTasksUC", "Retained local completion ${remoteCompletionDto.id} (local v${localCompletion.version} > remote v${remoteCompletionDto.version})")
-                        }
-                    }
-                }
-
+                applyPersonalData(data)
             }.onFailure { error ->
                 Log.e("SyncPersonalTasksUC", "Failed to sync personal tasks: ${error.message}", error)
                 onError(error.message ?: "Failed to sync personal tasks")
@@ -81,6 +43,47 @@ class SyncPersonalTasksUseCase(
             Log.e("SyncPersonalTasksUC", "Error executing SyncPersonalTasksUseCase: ${e.message}", e)
             onError(e.message ?: "Error syncing personal tasks")
             Result.failure(e)
+        }
+    }
+
+    suspend fun applyPersonalData(data: PersonalSyncDataDTO) {
+        val toBeDeletedTasks = prefDatastore.getToBeDeletedTasks().first()
+        val toBeDeletedCompletions = prefDatastore.getToBeDeletedTaskCompletions().first()
+
+        // Process Tasks with Version Conflict Resolution
+        data.tasks.forEach { remoteTaskDto ->
+            if (remoteTaskDto.isDeleted) {
+                if (remoteTaskDto.id in toBeDeletedTasks) {
+                    prefDatastore.removeToBeDeletedTasks(remoteTaskDto.id)
+                }
+                taskDao.deleteTask(remoteTaskDto.toTaskEntity())
+            } else if (remoteTaskDto.id !in toBeDeletedTasks) {
+                val localTask = taskDao.getTaskById(remoteTaskDto.id)
+                if (localTask == null || remoteTaskDto.version >= localTask.version) {
+                    taskDao.upsertTask(remoteTaskDto.toTaskEntity(SYNC_STATE.SYNCED))
+                    Log.d("SyncPersonalTasksUC", "Upserted remote task ${remoteTaskDto.id} (remote v${remoteTaskDto.version} >= local v${localTask?.version ?: -1})")
+                } else {
+                    Log.d("SyncPersonalTasksUC", "Retained local task ${remoteTaskDto.id} (local v${localTask.version} > remote v${remoteTaskDto.version})")
+                }
+            }
+        }
+
+        // Process Task Completions with Version Conflict Resolution
+        data.taskCompletions.forEach { remoteCompletionDto ->
+            if (remoteCompletionDto.isDeleted) {
+                if (remoteCompletionDto.id in toBeDeletedCompletions) {
+                    prefDatastore.removeToBeDeletedTaskCompletions(remoteCompletionDto.id)
+                }
+                taskCompletionDao.deleteTaskCompletion(remoteCompletionDto.toTaskCompletion())
+            } else if (remoteCompletionDto.id !in toBeDeletedCompletions) {
+                val localCompletion = taskCompletionDao.getTaskCompletionById(remoteCompletionDto.id)
+                if (localCompletion == null || remoteCompletionDto.version >= localCompletion.version) {
+                    taskCompletionDao.upsertTaskCompletion(remoteCompletionDto.toTaskCompletion(SYNC_STATE.SYNCED))
+                    Log.d("SyncPersonalTasksUC", "Upserted remote completion ${remoteCompletionDto.id} (remote v${remoteCompletionDto.version} >= local v${localCompletion?.version ?: -1})")
+                } else {
+                    Log.d("SyncPersonalTasksUC", "Retained local completion ${remoteCompletionDto.id} (local v${localCompletion.version} > remote v${remoteCompletionDto.version})")
+                }
+            }
         }
     }
 }

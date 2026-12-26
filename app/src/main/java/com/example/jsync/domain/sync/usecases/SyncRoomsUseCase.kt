@@ -49,90 +49,7 @@ class SyncRoomsUseCase(
             }
 
             syncResult.onSuccess { data ->
-                // Process Rooms
-                data.rooms.forEach { remoteRoomDto ->
-                    if (remoteRoomDto.isDeleted) {
-                        taskRoomDao.deleteTaskRoomById(remoteRoomDto.id)
-                        taskRoomSettingsDao.deleteSettingsByRoomId(remoteRoomDto.id)
-                    } else {
-                        val localRoom = taskRoomDao.getTaskRoomById(remoteRoomDto.id)
-                        if (localRoom == null || remoteRoomDto.version >= localRoom.version) {
-                            taskRoomDao.upsertTaskRoom(remoteRoomDto.toTaskRoom(SYNC_STATE.SYNCED))
-                            remoteRoomDto.settings?.let { settingsDto ->
-                                taskRoomSettingsDao.upsertSettings(settingsDto.toTaskRoomSettings(taskRoomId = remoteRoomDto.id, syncState = SYNC_STATE.SYNCED))
-                            }
-                        }
-                    }
-                }
-
-                // Process Tasks for Rooms
-                data.tasksForRoom.forEach { remoteTaskDto ->
-                    if (remoteTaskDto.isDeleted) {
-                        taskForRoomDao.deleteTaskForRoomById(remoteTaskDto.id)
-                    } else {
-                        val localTask = taskForRoomDao.getTaskForRoomById(remoteTaskDto.id)
-                        if (localTask == null || remoteTaskDto.version >= localTask.version) {
-                            taskForRoomDao.upsertTaskForRoom(remoteTaskDto.toTaskForRoom(SYNC_STATE.SYNCED))
-                        }
-                    }
-                }
-
-                // Process Task Completions for Rooms
-                data.taskCompletionsForRoom.forEach { remoteCompletionDto ->
-                    if (remoteCompletionDto.isDeleted) {
-                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
-                    } else {
-                        val localCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
-                        if (localCompletion == null || remoteCompletionDto.version >= localCompletion.version) {
-                            taskCompletionForRoomDao.upsertTaskCompletionForRoom(remoteCompletionDto.toTaskCompletionForRoom(SYNC_STATE.SYNCED))
-                        }
-                    }
-                }
-
-                // Process Task Assignments for Rooms
-                data.taskAssignments.forEach { remoteAssigneeDto ->
-                    val localAssignee = taskAssigneeForRoomDao.getAssignee(remoteAssigneeDto.taskRoomId, remoteAssigneeDto.taskForRoomId, remoteAssigneeDto.assigneeId)
-                    if (localAssignee == null || remoteAssigneeDto.version >= localAssignee.version) {
-                        taskAssigneeForRoomDao.upsertAssignee(remoteAssigneeDto.toTaskAssigneeForRoom(SYNC_STATE.SYNCED))
-                    }
-                }
-
-                // Process Room Members & User Profiles
-                data.roomMembers.forEach { memberItem ->
-                    val remoteMemberDto = memberItem.roomMemberInfo
-                    if (remoteMemberDto.removedOn != null) {
-                        taskRoomMemberDao.deleteMemberByIds(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
-                    } else {
-                        val localMember = taskRoomMemberDao.getMember(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
-                        if (localMember == null || remoteMemberDto.version >= localMember.version) {
-                            taskRoomMemberDao.upsertMember(remoteMemberDto.toTaskRoomMember(SYNC_STATE.SYNCED))
-                        }
-                    }
-
-                    // Upsert user profile into roomUserDao if user_info is provided
-                    memberItem.userInfo?.let { userSchema ->
-                        roomUserDao.upsertUser(userSchema.toRoomUser(SYNC_STATE.SYNCED))
-                    }
-                }
-
-                // Process Task Discussion Messages
-                data.taskDiscussionMessages.forEach { remoteMsgDto ->
-                    if (remoteMsgDto.isDeleted) {
-                        taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)?.let { msgEntity ->
-                            taskForRoomDiscussionMessageDao.deleteMessage(msgEntity)
-                        }
-                    } else {
-                        val localMsg = taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)
-                        if (localMsg == null || remoteMsgDto.version >= localMsg.version) {
-                            taskForRoomDiscussionMessageDao.upsertMessage(
-                                remoteMsgDto.toTaskForRoomDiscussionMessage(
-                                    syncState = SYNC_STATE.SYNCED,
-                                    hasRead = false
-                                )
-                            )
-                        }
-                    }
-                }
+                applyRoomData(data)
             }.onFailure { error ->
                 Log.e("SyncRoomsUseCase", "Failed to sync room data: ${error.message}", error)
                 onError(error.message ?: "Failed to sync room data")
@@ -143,6 +60,127 @@ class SyncRoomsUseCase(
             Log.e("SyncRoomsUseCase", "Error executing SyncRoomsUseCase: ${e.message}", e)
             onError(e.message ?: "Error syncing room data")
             Result.failure(e)
+        }
+    }
+
+    suspend fun applyRoomData(data: RoomSyncDataDTO) {
+        // Process Rooms
+        data.rooms.forEach { remoteRoomDto ->
+            if (remoteRoomDto.isDeleted) {
+                taskRoomDao.deleteTaskRoomById(remoteRoomDto.id)
+                taskRoomSettingsDao.deleteSettingsByRoomId(remoteRoomDto.id)
+            } else {
+                val localRoom = taskRoomDao.getTaskRoomById(remoteRoomDto.id)
+                if (localRoom == null || remoteRoomDto.version >= localRoom.version) {
+                    taskRoomDao.upsertTaskRoom(remoteRoomDto.toTaskRoom(SYNC_STATE.SYNCED))
+                    remoteRoomDto.settings?.let { settingsDto ->
+                        taskRoomSettingsDao.upsertSettings(settingsDto.toTaskRoomSettings(taskRoomId = remoteRoomDto.id, syncState = SYNC_STATE.SYNCED))
+                    }
+                }
+            }
+        }
+
+        // Process Tasks for Rooms
+        data.tasksForRoom.forEach { remoteTaskDto ->
+            if (remoteTaskDto.isDeleted) {
+                taskForRoomDao.deleteTaskForRoomById(remoteTaskDto.id)
+            } else {
+                val localTask = taskForRoomDao.getTaskForRoomById(remoteTaskDto.id)
+                if (localTask == null || remoteTaskDto.version > localTask.version || (remoteTaskDto.version == localTask.version && localTask.syncState != SYNC_STATE.SYNCED)) {
+                    val hasRead = resolveSyncedHasRead(
+                        localVersion = localTask?.version,
+                        localSyncState = localTask?.syncState,
+                        localHasRead = localTask?.hasRead,
+                        remoteVersion = remoteTaskDto.version
+                    )
+                    taskForRoomDao.upsertTaskForRoom(
+                        remoteTaskDto.toTaskForRoom(
+                            syncState = SYNC_STATE.SYNCED,
+                            hasRead = hasRead
+                        )
+                    )
+                }
+            }
+        }
+
+        // Process Task Completions for Rooms
+        data.taskCompletionsForRoom.forEach { remoteCompletionDto ->
+            if (remoteCompletionDto.isDeleted) {
+                taskCompletionForRoomDao.deleteTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
+            } else {
+                val localCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(remoteCompletionDto.taskForRoomId)
+                if (localCompletion == null || remoteCompletionDto.version >= localCompletion.version) {
+                    taskCompletionForRoomDao.upsertTaskCompletionForRoom(remoteCompletionDto.toTaskCompletionForRoom(SYNC_STATE.SYNCED))
+                }
+            }
+        }
+
+        // Process Task Assignments for Rooms
+        data.taskAssignments.forEach { remoteAssigneeDto ->
+            val localAssignee = taskAssigneeForRoomDao.getAssignee(remoteAssigneeDto.roomId, remoteAssigneeDto.taskForRoomId, remoteAssigneeDto.assigneeId)
+            if (localAssignee == null || remoteAssigneeDto.version >= localAssignee.version) {
+                taskAssigneeForRoomDao.upsertAssignee(remoteAssigneeDto.toTaskAssigneeForRoom(SYNC_STATE.SYNCED))
+            }
+        }
+
+        // Process Room Members & User Profiles
+        data.roomMembers.forEach { memberItem ->
+            val remoteMemberDto = memberItem.roomMemberInfo
+            if (remoteMemberDto.removedOn != null) {
+                taskRoomMemberDao.deleteMemberByIds(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
+            } else {
+                val localMember = taskRoomMemberDao.getMember(remoteMemberDto.memberId, remoteMemberDto.taskRoomId)
+                if (localMember == null || remoteMemberDto.version >= localMember.version) {
+                    taskRoomMemberDao.upsertMember(remoteMemberDto.toTaskRoomMember(SYNC_STATE.SYNCED))
+                }
+            }
+
+            // Upsert user profile into roomUserDao if user_info is provided
+            memberItem.userInfo?.let { userSchema ->
+                roomUserDao.upsertUser(userSchema.toRoomUser(SYNC_STATE.SYNCED))
+            }
+        }
+
+        // Process Task Discussion Messages
+        data.taskDiscussionMessages.forEach { remoteMsgDto ->
+            if (remoteMsgDto.isDeleted) {
+                taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)?.let { msgEntity ->
+                    taskForRoomDiscussionMessageDao.deleteMessage(msgEntity)
+                }
+            } else {
+                val localMsg = taskForRoomDiscussionMessageDao.getMessageById(remoteMsgDto.id)
+                if (localMsg == null || remoteMsgDto.version > localMsg.version || (remoteMsgDto.version == localMsg.version && localMsg.syncState != SYNC_STATE.SYNCED)) {
+                    val hasRead = resolveSyncedHasRead(
+                        localVersion = localMsg?.version,
+                        localSyncState = localMsg?.syncState,
+                        localHasRead = localMsg?.hasRead,
+                        remoteVersion = remoteMsgDto.version
+                    )
+                    taskForRoomDiscussionMessageDao.upsertMessage(
+                        remoteMsgDto.toTaskForRoomDiscussionMessage(
+                            syncState = SYNC_STATE.SYNCED,
+                            hasRead = hasRead
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun resolveSyncedHasRead(
+        localVersion: Long?,
+        localSyncState: SYNC_STATE?,
+        localHasRead: Boolean?,
+        remoteVersion: Long
+    ): Boolean {
+        return if (
+            localVersion != null &&
+            remoteVersion == localVersion &&
+            localSyncState == SYNC_STATE.SYNCED
+        ) {
+            localHasRead ?: false
+        } else {
+            false
         }
     }
 }

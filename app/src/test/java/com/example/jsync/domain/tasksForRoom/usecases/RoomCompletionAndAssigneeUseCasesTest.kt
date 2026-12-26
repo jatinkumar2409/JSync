@@ -230,7 +230,7 @@ class RoomCompletionAndAssigneeUseCasesTest {
         coVerify { assigneeDao.deleteAssignee(remove) }
 
         val stale = TaskAssigneeForRoom("room1", "rt1", "u4", version = 1L, syncState = SYNC_STATE.TO_BE_CREATED)
-        val staleJson = """{"detail":{"error":"stale","data":{"id":"a1","taskRoomId":"room1","taskForRoomId":"rt1","assigneeId":"u4","assignedBy":"u1","createdAt":1000,"version":3}}}"""
+        val staleJson = """{"detail":{"error":"stale","data":{"roomId":"room1","taskForRoomId":"rt1","assigneeId":"u4","assignerId":"u1","assignedAt":1000,"version":3}}}"""
         coEvery { roomRepo.assignUserToTask(any()) } returns Result.failure(Exception(staleJson))
         useCase.execute(stale)
         coVerify { assigneeDao.upsertAssignee(match { it.assigneeId == "u4" && it.version == 3L && it.syncState == SYNC_STATE.SYNCED }) }

@@ -2,6 +2,7 @@ package com.example.jsync.data.firebase
 
 import android.util.Log
 import com.example.jsync.core.helpers.FirebaseHelper
+import com.example.jsync.core.helpers.NotificationHelper
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import org.koin.android.ext.android.inject
@@ -9,6 +10,7 @@ import org.koin.android.ext.android.inject
 class FirebaseMessageService : FirebaseMessagingService() {
 
     private val firebaseHelper: FirebaseHelper by inject()
+    private val notificationHelper: NotificationHelper by inject()
 
     companion object {
         private const val TAG = "FirebaseMessageService"
@@ -33,5 +35,11 @@ class FirebaseMessageService : FirebaseMessagingService() {
         remoteMessage.notification?.let { notification ->
             Log.d(TAG, "Message Notification Title: ${notification.title}, Body: ${notification.body}")
         }
+
+        notificationHelper.createNotificationFromData(
+            data = remoteMessage.data,
+            fallbackTitle = remoteMessage.notification?.title,
+            fallbackBody = remoteMessage.notification?.body
+        )
     }
 }

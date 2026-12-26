@@ -1,6 +1,8 @@
 package com.example.jsync.core.tools
 
 import android.util.Log
+import com.example.jsync.core.helpers.buildAssigneeEntity
+import com.example.jsync.core.helpers.buildTaskForRoom
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
@@ -48,7 +50,6 @@ class TaskForRoomTools(
     private val taskForRoomDao: TaskForRoomDao,
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
     private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
-    private val taskRoomTools: TaskRoomTools,
     private val dataStore: prefDatastore
 ) : ToolSet {
 
@@ -178,7 +179,7 @@ class TaskForRoomTools(
                 val dueAtLong = dueAt?.toLong()?.takeIf { it > 0L }
                 val belongsToLong = if (belongsToDate > 0) belongsToDate.toLong() else System.currentTimeMillis()
 
-                val entity = taskRoomTools.buildTaskForRoom(
+                val entity = buildTaskForRoom(
                     id = UUID.randomUUID().toString(),
                     taskRoomId = targetRoomId,
                     taskName = taskName.trim(),
@@ -193,7 +194,7 @@ class TaskForRoomTools(
                 )
 
                 val assigneeEntities = requestedAssignees.map { assigneeId ->
-                    taskRoomTools.buildAssigneeEntity(
+                    buildAssigneeEntity(
                         taskRoomId = targetRoomId,
                         taskForRoomId = entity.id,
                         assigneeId = assigneeId,
@@ -410,7 +411,7 @@ class TaskForRoomTools(
                 val (existingTask, err) = requireExistingRoomTask(taskRoomId, taskForRoomId)
                 if (err != null || existingTask == null) return@runBlocking err ?: "Error: Task not found."
 
-                val entity = taskRoomTools.buildAssigneeEntity(
+                val entity = buildAssigneeEntity(
                     taskRoomId = existingTask.taskRoomId,
                     taskForRoomId = taskForRoomId,
                     assigneeId = assigneeId,

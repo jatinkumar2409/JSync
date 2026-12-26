@@ -177,12 +177,11 @@ fun TaskCompletionForRoomDTO.toTaskCompletionForRoom(syncState: SYNC_STATE = SYN
 )
 
 fun TaskAssigneeForRoom.toTaskForRoomAssigneeDto() = com.example.jsync.data.models.TaskForRoomAssigneeDTO(
-    id = "${this.taskForRoomId}_${this.assigneeId}",
-    taskRoomId = this.taskRoomId,
+    roomId = this.taskRoomId,
     taskForRoomId = this.taskForRoomId,
     assigneeId = this.assigneeId,
-    assignedBy = this.assignedBy,
-    createdAt = this.createdAt,
+    assignerId = this.assignedBy,
+    assignedAt = this.createdAt,
     version = this.version
 )
 
@@ -209,11 +208,11 @@ fun TaskCompletionForRoom.toTaskCompletionDto() = com.example.jsync.data.models.
 )
 
 fun TaskForRoomAssigneeDTO.toTaskAssigneeForRoom(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskAssigneeForRoom(
-    taskRoomId = this.taskRoomId,
+    taskRoomId = this.roomId,
     taskForRoomId = this.taskForRoomId,
     assigneeId = this.assigneeId,
-    assignedBy = this.assignedBy,
-    createdAt = this.createdAt,
+    assignedBy = this.assignerId,
+    createdAt = this.assignedAt,
     version = this.version,
     syncState = syncState
 )
@@ -351,4 +350,60 @@ fun nextLocalVersion(
 ): Long {
     val safeVersion = if (currentVersion > 0L) currentVersion else 1L
     return if (syncState == SYNC_STATE.SYNCED) safeVersion + 1L else safeVersion
+}
+
+fun buildTaskForRoom(
+    id: String = "",
+    taskRoomId: String,
+    taskName: String,
+    context: String = "",
+    creatorId: String,
+    dueAt: Long? = null,
+    type: Int = 1,
+    priority: Int = 1,
+    hasDone: Boolean = false,
+    tags: String = "",
+    belongsToDate: Long = System.currentTimeMillis(),
+    version: Long = 1L
+): com.example.jsync.data.room.entities.TaskForRoom {
+    val taskId = id.ifBlank { java.util.UUID.randomUUID().toString() }
+    val now = System.currentTimeMillis()
+    val finalBelongsDate = if (now >= timeHelper.getEndOfDay(belongsToDate)) now else belongsToDate
+    val expiry = if (type == 0) timeHelper.getEndOfDay(now) else null
+
+    return com.example.jsync.data.room.entities.TaskForRoom(
+        id = taskId,
+        taskRoomId = taskRoomId,
+        taskName = taskName,
+        context = context,
+        creatorId = creatorId,
+        dueAt = dueAt,
+        type = type,
+        priority = priority,
+        hasDone = hasDone,
+        tags = tags,
+        updatedAt = now,
+        belongsToDate = finalBelongsDate,
+        expiryTime = expiry,
+        version = version,
+        isDeleted = false,
+        syncState = SYNC_STATE.TO_BE_CREATED
+    )
+}
+
+fun buildAssigneeEntity(
+    taskRoomId: String,
+    taskForRoomId: String,
+    assigneeId: String,
+    assignedBy: String
+): com.example.jsync.data.room.entities.TaskAssigneeForRoom {
+    return com.example.jsync.data.room.entities.TaskAssigneeForRoom(
+        taskRoomId = taskRoomId,
+        taskForRoomId = taskForRoomId,
+        assigneeId = assigneeId,
+        assignedBy = assignedBy,
+        createdAt = System.currentTimeMillis(),
+        version = 1L,
+        syncState = SYNC_STATE.TO_BE_CREATED
+    )
 }

@@ -3,8 +3,9 @@ package com.example.jsync.presentation.rooms.newTask
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.jsync.core.helpers.buildAssigneeEntity
+import com.example.jsync.core.helpers.buildTaskForRoom
 import com.example.jsync.core.helpers.prefDatastore
-import com.example.jsync.core.tools.TaskRoomTools
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
@@ -68,7 +69,6 @@ class AddOrEditTaskViewModel(
     private val updateTaskForRoomUseCase: UpdateTaskForRoomUseCase,
     private val assignUserToTaskUseCase: AssignUserToTaskUseCase,
     private val removeTaskAssignmentUseCase: RemoveTaskAssignmentUseCase,
-    private val taskRoomTools: TaskRoomTools,
     private val prefDatastore: prefDatastore
 ) : ViewModel() {
 
@@ -90,8 +90,11 @@ class AddOrEditTaskViewModel(
                 val userMap = usersList.associateBy { it.userId }
 
                 val currentMember = membersList.firstOrNull { it.memberId == currentUserId }
-                val canAdd = taskRoomTools.canUserAddTask(room = room, member = currentMember, settings = settings, userId = currentUserId)
-                val canAssign = taskRoomTools.canUserAssignTask(room = room, member = currentMember, settings = settings, userId = currentUserId)
+                val isCreator = room != null && room.creatorId == currentUserId
+                val isActiveMember = currentMember != null && currentMember.removedOn == null
+                val isAdmin = isCreator || (isActiveMember && currentMember.isAdmin)
+                val canAdd = isAdmin || (isActiveMember && settings?.allowMembersToCreateTasks == true)
+                val canAssign = isAdmin || (isActiveMember && settings?.allowMembersToAssignTasks == true)
 
                 var existingTask: TaskForRoom? = null
                 var initialAssignedIds = emptySet<String>()
@@ -214,11 +217,12 @@ class AddOrEditTaskViewModel(
             try {
                 _uiState.update { it.copy(isSaving = true, error = null) }
 
-                val taskEntity = taskRoomTools.buildTaskForRoom(
+                val taskEntity = buildTaskForRoom(
                     id = currentState.taskId ?: "",
                     taskRoomId = currentState.roomId,
                     taskName = currentState.taskName.trim(),
                     context = currentState.contextText.trim(),
+                    creatorId = currentState.currentUserId,
                     dueAt = currentState.dueAt,
                     type = currentState.taskType,
                     priority = currentState.priority,
@@ -237,19 +241,21 @@ class AddOrEditTaskViewModel(
                         val removedAssigned = currentState.initialAssignedMemberIds - currentState.selectedAssignedMemberIds
 
                         newlyAssigned.forEach { assigneeId ->
-                            val assigneeEntity = taskRoomTools.buildAssigneeEntity(
+                            val assigneeEntity = buildAssigneeEntity(
                                 taskRoomId = currentState.roomId,
                                 taskForRoomId = taskEntity.id,
-                                assigneeId = assigneeId
+                                assigneeId = assigneeId,
+                                assignedBy = currentState.currentUserId
                             )
                             assignUserToTaskUseCase.execute(assigneeEntity)
                         }
 
                         removedAssigned.forEach { assigneeId ->
-                            val assigneeEntity = taskRoomTools.buildAssigneeEntity(
+                            val assigneeEntity = buildAssigneeEntity(
                                 taskRoomId = currentState.roomId,
                                 taskForRoomId = taskEntity.id,
-                                assigneeId = assigneeId
+                                assigneeId = assigneeId,
+                                assignedBy = currentState.currentUserId
                             )
                             removeTaskAssignmentUseCase.execute(assigneeEntity)
                         }
@@ -257,10 +263,11 @@ class AddOrEditTaskViewModel(
                 } else {
                     val assigneeEntities = if (currentState.canAssignTask) {
                         currentState.selectedAssignedMemberIds.map { assigneeId ->
-                            taskRoomTools.buildAssigneeEntity(
+                            buildAssigneeEntity(
                                 taskRoomId = currentState.roomId,
                                 taskForRoomId = taskEntity.id,
-                                assigneeId = assigneeId
+                                assigneeId = assigneeId,
+                                assignedBy = currentState.currentUserId
                             )
                         }
                     } else {

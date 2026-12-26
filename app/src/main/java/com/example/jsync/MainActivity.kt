@@ -26,8 +26,7 @@ import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.domain.model.ModelRepository
-import com.example.jsync.domain.sync.usecases.SyncPersonalTasksUseCase
-import com.example.jsync.domain.sync.usecases.SyncRoomsUseCase
+import com.example.jsync.domain.sync.usecases.SyncDataUseCase
 import com.example.jsync.presentation.AboutScreen
 import com.example.jsync.presentation.AddOrEditTaskNavKey
 import com.example.jsync.presentation.AgentConversationScreen
@@ -36,13 +35,17 @@ import com.example.jsync.presentation.HomeScreen
 import com.example.jsync.presentation.ModelDownloaderScreen
 import com.example.jsync.presentation.NewRoomScreen
 import com.example.jsync.presentation.RoomInfoNavKey
+import com.example.jsync.presentation.RoomTasksNavKey
 import com.example.jsync.presentation.SettingsScreen
 import com.example.jsync.presentation.TaskDetailsNavKey
 import com.example.jsync.presentation.auth.AuthScreen
 import com.example.jsync.presentation.auth.AuthScreenViewModel
 import com.example.jsync.presentation.home.HomeScreen
+import com.example.jsync.presentation.home.HomeViewModel
+import com.example.jsync.presentation.model.ModelDownloaderScreen
 import com.example.jsync.presentation.rooms.newTask.AddOrEditTaskScreen
 import com.example.jsync.presentation.rooms.roomInfo.RoomInfoScreen
+import com.example.jsync.presentation.rooms.roomTasks.RoomTasksScreen
 import com.example.jsync.presentation.settings.SettingsScreen
 import com.example.jsync.presentation.settings.SettingsViewModel
 import com.example.jsync.presentation.tasks.taskDetails.TaskDetailsScreen
@@ -66,34 +69,22 @@ class MainActivity : ComponentActivity(){
 
             val tokenManager = koinInject<manageToken>()
             val networkObserver = koinInject<NetworkObserver>()
-            val syncPersonalTasksUC = koinInject<SyncPersonalTasksUseCase>()
-            val syncRoomsUC = koinInject<SyncRoomsUseCase>()
+            val syncDataUC = koinInject<SyncDataUseCase>()
+            val dataStore = koinInject<prefDatastore>()
 
             LaunchedEffect(Unit) {
                 try {
                     if (tokenManager.hasActiveSession()) {
                         networkObserver.observeNetwork().first { isConnected -> isConnected }
-                        val sinceSeq = prefDatastore(this@MainActivity).seq.first()
+                        val sinceSeq = dataStore.seq.first()
                         Log.d("MainActivity", "Starting unified sync with sinceSeq=$sinceSeq")
 
-                        val personalResult = syncPersonalTasksUC.execute(sinceSeq = sinceSeq) { err ->
-                            Log.e("MainActivity", "Startup personal sync error: $err")
+                        val result = syncDataUC.execute(sinceSeq = sinceSeq) { err ->
+                            Log.e("MainActivity", "Startup unified sync error: $err")
                         }
-                        val roomResult = syncRoomsUC.execute(sinceSeq = sinceSeq) { err ->
-                            Log.e("MainActivity", "Startup room sync error: $err")
+                        result.onSuccess { data ->
+                            Log.d("MainActivity", "Unified sync succeeded with maxSeq=${data.maxSeq}")
                         }
-
-                        if(personalResult.isSuccess && roomResult.isSuccess){
-                            val personalMaxSeq = personalResult.getOrNull()?.maxSeq ?: 0L
-                            val roomMaxSeq = roomResult.getOrNull()?.maxSeq ?: 0L
-                            val combinedMaxSeq = maxOf(personalMaxSeq, roomMaxSeq)
-
-                            if (combinedMaxSeq > sinceSeq) {
-                                prefDatastore(this@MainActivity).saveSeq(combinedMaxSeq)
-                                Log.d("MainActivity", "Updated unified DataStore seq to $combinedMaxSeq")
-                            }
-                        }
-
                     } else {
                         Log.d("MainActivity", "No active session tokens, skipping startup sync")
                     }
@@ -122,7 +113,9 @@ class MainActivity : ComponentActivity(){
                             }
                             entry<HomeScreen> {
                                 val modelRepo = koinInject<ModelRepository>()
+                                val viewModel = koinViewModel<HomeViewModel>()
                                 HomeScreen(
+                                    viewModel = viewModel,
                                     onSettingsClicked = {
                                         mainBackStack.add(SettingsScreen)
                                     },
@@ -140,15 +133,15 @@ class MainActivity : ComponentActivity(){
                                         mainBackStack.add(NewRoomScreen)
                                     },
                                     onRoomClicked = { roomId ->
-                                        mainBackStack.add(com.example.jsync.presentation.RoomTasksNavKey(roomId))
+                                        mainBackStack.add(RoomTasksNavKey(roomId))
                                     },
                                     onPersonalTaskClicked = { taskId ->
-                                        mainBackStack.add(com.example.jsync.presentation.TaskDetailsNavKey(taskId = taskId, roomId = null))
+                                        mainBackStack.add(TaskDetailsNavKey(taskId = taskId, roomId = null))
                                     }
                                 )
                             }
                             entry<ModelDownloaderScreen> { key ->
-                                com.example.jsync.presentation.model.ModelDownloaderScreen(
+                                ModelDownloaderScreen(
                                     onContinue = {
                                         mainBackStack.removeLastOrNull()
                                         mainBackStack.add(AgentConversationScreen(key.source, key.roomId))
@@ -188,18 +181,18 @@ class MainActivity : ComponentActivity(){
                                     }
                                 )
                             }
-                            entry<com.example.jsync.presentation.RoomTasksNavKey> { key ->
+                            entry<RoomTasksNavKey> { key ->
                                 val modelRepo = koinInject<ModelRepository>()
-                                com.example.jsync.presentation.rooms.roomTasks.RoomTasksScreen(
+                                RoomTasksScreen(
                                     roomId = key.roomId,
                                     onBack = {
                                         mainBackStack.removeLastOrNull()
                                     },
                                     onRoomInfoClicked = { roomId ->
-                                        mainBackStack.add(com.example.jsync.presentation.RoomInfoNavKey(roomId))
+                                        mainBackStack.add(RoomInfoNavKey(roomId))
                                     },
                                     onAddTaskClicked = { roomId ->
-                                        mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = null))
+                                        mainBackStack.add(AddOrEditTaskNavKey(roomId = roomId, taskId = null))
                                     },
                                     onAskAiClicked = { roomId ->
                                         if (modelRepo.isModelDownloaded()) {
@@ -209,10 +202,10 @@ class MainActivity : ComponentActivity(){
                                         }
                                     },
                                     onEditTaskClicked = { roomId, taskId ->
-                                        mainBackStack.add(com.example.jsync.presentation.AddOrEditTaskNavKey(roomId = roomId, taskId = taskId))
+                                        mainBackStack.add(AddOrEditTaskNavKey(roomId = roomId, taskId = taskId))
                                     },
                                     onTaskClicked = { roomId, taskId ->
-                                        mainBackStack.add(com.example.jsync.presentation.TaskDetailsNavKey(taskId = taskId, roomId = roomId))
+                                        mainBackStack.add(TaskDetailsNavKey(taskId = taskId, roomId = roomId))
                                     },
                                     onSettingsClicked = {
                                         mainBackStack.add(SettingsScreen)

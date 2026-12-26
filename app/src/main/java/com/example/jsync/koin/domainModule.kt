@@ -159,4 +159,7 @@ val domainModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
+    single {
+        com.example.jsync.domain.sync.usecases.SyncDataUseCase(get(), get(), get(), get(), get())
+    }
 }

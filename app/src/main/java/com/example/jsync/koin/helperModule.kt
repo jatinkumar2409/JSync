@@ -5,6 +5,8 @@ import com.example.jsync.core.helpers.AgentContextHolder
 import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.core.helpers.NetworkObserver
+import com.example.jsync.core.helpers.NotificationHelper
+import com.example.jsync.core.helpers.PermissionHelper
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.SyncWorkerForTasks
 import com.example.jsync.core.helpers.TokenAuthenticator
@@ -55,9 +57,6 @@ val helperModule = module {
         )
     }
     single {
-        com.example.jsync.core.tools.TaskRoomTools(get())
-    }
-    single {
         TaskForRoomTools(
             addTaskForRoomUseCase = get(),
             updateTaskForRoomUseCase = get(),
@@ -74,12 +73,17 @@ val helperModule = module {
             taskForRoomDao = get(),
             taskCompletionForRoomDao = get(),
             taskAssigneeForRoomDao = get(),
-            taskRoomTools = get(),
             dataStore = get()
         )
     }
     single {
         FirebaseHelper(get())
+    }
+    single {
+        PermissionHelper()
+    }
+    single {
+        NotificationHelper(get())
     }
     single {
         ActiveRoomTracker()

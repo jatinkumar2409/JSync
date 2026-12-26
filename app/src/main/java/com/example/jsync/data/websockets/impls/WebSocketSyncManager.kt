@@ -172,7 +172,7 @@ class WebSocketSyncManager(
 
             // Room Assignees
             is AssignTaskMessage -> {
-                val roomId = message.taskRoomId.ifBlank { message.assignment.taskRoomId }
+                val roomId = message.taskRoomId.ifBlank { message.assignment.roomId }
                 ensureTaskRoomExists(roomId)
                 taskAssigneeForRoomDao.upsertAssignee(message.assignment.toTaskAssigneeForRoom(SYNC_STATE.SYNCED))
             }

@@ -9,6 +9,8 @@ import com.example.jsync.data.models.TaskDTO
 import com.example.jsync.data.models.TaskForRoomDTO
 import com.example.jsync.data.models.TaskForRoomDiscussionMessageDTO
 import com.example.jsync.data.models.TaskRoomDTO
+import com.example.jsync.data.models.UnifiedSyncDataDTO
+import kotlinx.serialization.json.Json
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionDao
@@ -225,5 +227,273 @@ class SyncUseCasesTest {
 
         assertTrue(result.isFailure)
         assertEquals("403 Forbidden", capturedError)
+    }
+
+    @Test
+    fun syncRooms_skipsUpsertWhenSameVersionAndSyncedAndMarksUnreadOnOverwrite() = runTest {
+        val syncedSameVersionTask = TaskForRoomDTO(
+            id = "rt_same_synced", taskRoomId = "r1", taskName = "Same Synced", creatorId = "u1",
+            type = 1, priority = 1, version = 2L, isDeleted = false
+        )
+        val unsyncedSameVersionTask = TaskForRoomDTO(
+            id = "rt_same_unsynced", taskRoomId = "r1", taskName = "Same Unsynced", creatorId = "u1",
+            type = 1, priority = 1, version = 2L, isDeleted = false
+        )
+        val newerVersionTask = TaskForRoomDTO(
+            id = "rt_newer", taskRoomId = "r1", taskName = "Newer", creatorId = "u1",
+            type = 1, priority = 1, version = 3L, isDeleted = false
+        )
+        val syncedSameVersionMsg = TaskForRoomDiscussionMessageDTO(
+            id = "m_same_synced", taskForRoomId = "rt_same_synced", memberId = "u2", message = "Hi", version = 2L
+        )
+        val unsyncedSameVersionMsg = TaskForRoomDiscussionMessageDTO(
+            id = "m_same_unsynced", taskForRoomId = "rt_same_synced", memberId = "u2", message = "Local edit", version = 2L
+        )
+
+        coEvery { taskForRoomDao.getTaskForRoomById("rt_same_synced") } returns com.example.jsync.data.room.entities.TaskForRoom(
+            id = "rt_same_synced", taskRoomId = "r1", taskName = "Same Synced", creatorId = "u1",
+            type = 1, priority = 1, version = 2L, syncState = SYNC_STATE.SYNCED, hasRead = true
+        )
+        coEvery { taskForRoomDao.getTaskForRoomById("rt_same_unsynced") } returns com.example.jsync.data.room.entities.TaskForRoom(
+            id = "rt_same_unsynced", taskRoomId = "r1", taskName = "Local Edit", creatorId = "u1",
+            type = 1, priority = 1, version = 2L, syncState = SYNC_STATE.TO_BE_UPDATED, hasRead = true
+        )
+        coEvery { taskForRoomDao.getTaskForRoomById("rt_newer") } returns com.example.jsync.data.room.entities.TaskForRoom(
+            id = "rt_newer", taskRoomId = "r1", taskName = "Older", creatorId = "u1",
+            type = 1, priority = 1, version = 2L, syncState = SYNC_STATE.SYNCED, hasRead = true
+        )
+        coEvery { taskForRoomDiscussionMessageDao.getMessageById("m_same_synced") } returns TaskForRoomDiscussionMessage(
+            id = "m_same_synced", taskForRoomId = "rt_same_synced", memberId = "u2", message = "Hi",
+            version = 2L, syncState = SYNC_STATE.SYNCED, hasRead = true
+        )
+        coEvery { taskForRoomDiscussionMessageDao.getMessageById("m_same_unsynced") } returns TaskForRoomDiscussionMessage(
+            id = "m_same_unsynced", taskForRoomId = "rt_same_synced", memberId = "u2", message = "Local edit",
+            version = 2L, syncState = SYNC_STATE.TO_BE_UPDATED, hasRead = true
+        )
+
+        coEvery { syncRepository.syncRooms(5L) } returns Result.success(
+            RoomSyncDataDTO(
+                tasksForRoom = listOf(syncedSameVersionTask, unsyncedSameVersionTask, newerVersionTask),
+                taskDiscussionMessages = listOf(syncedSameVersionMsg, unsyncedSameVersionMsg),
+                maxSeq = 6L
+            )
+        )
+
+        val useCase = SyncRoomsUseCase(
+            syncRepository, taskRoomDao, taskForRoomDao, taskCompletionForRoomDao,
+            taskAssigneeForRoomDao, taskRoomMemberDao, roomUserDao, taskRoomSettingsDao,
+            taskForRoomDiscussionMessageDao, prefDatastore, tokenAuthenticator
+        )
+        assertTrue(useCase.execute(sinceSeq = 5L).isSuccess)
+
+        coVerify(exactly = 0) { taskForRoomDao.upsertTaskForRoom(match { it.id == "rt_same_synced" }) }
+        coVerify { taskForRoomDao.upsertTaskForRoom(match { it.id == "rt_same_unsynced" && !it.hasRead && it.syncState == SYNC_STATE.SYNCED }) }
+        coVerify { taskForRoomDao.upsertTaskForRoom(match { it.id == "rt_newer" && !it.hasRead && it.syncState == SYNC_STATE.SYNCED }) }
+        coVerify(exactly = 0) { taskForRoomDiscussionMessageDao.upsertMessage(match { it.id == "m_same_synced" }) }
+        coVerify { taskForRoomDiscussionMessageDao.upsertMessage(match { it.id == "m_same_unsynced" && !it.hasRead && it.syncState == SYNC_STATE.SYNCED }) }
+    }
+
+    @Test
+    fun syncData_appliesPersonalAndRoomDataAndSavesMaxSeqWhenHigher() = runTest {
+        val personalUseCase = SyncPersonalTasksUseCase(
+            syncRepository, taskDao, taskCompletionDao, prefDatastore, tokenAuthenticator
+        )
+        val roomsUseCase = SyncRoomsUseCase(
+            syncRepository, taskRoomDao, taskForRoomDao, taskCompletionForRoomDao,
+            taskAssigneeForRoomDao, taskRoomMemberDao, roomUserDao, taskRoomSettingsDao,
+            taskForRoomDiscussionMessageDao, prefDatastore, tokenAuthenticator
+        )
+        val payload = UnifiedSyncDataDTO(
+            personalData = PersonalSyncDataDTO(
+                tasks = listOf(
+                    TaskDTO(
+                        id = "p1",
+                        userId = "u1",
+                        taskName = "Buy groceries",
+                        dueAt = null,
+                        type = 1,
+                        priority = 2,
+                        hasDone = false,
+                        tags = "personal",
+                        version = 1L
+                    )
+                ),
+                maxSeq = 15L
+            ),
+            roomData = RoomSyncDataDTO(
+                rooms = listOf(
+                    TaskRoomDTO(id = "r1", creatorId = "u1", title = "Team", password = "pw", version = 1L)
+                ),
+                maxSeq = 142L
+            ),
+            maxSeq = 142L
+        )
+        coEvery { syncRepository.syncData(10L) } returns Result.success(payload)
+
+        val useCase = SyncDataUseCase(syncRepository, personalUseCase, roomsUseCase, prefDatastore, tokenAuthenticator)
+        val result = useCase.execute(sinceSeq = 10L)
+
+        assertTrue(result.isSuccess)
+        coVerify { taskDao.upsertTask(match { it.id == "p1" && it.syncState == SYNC_STATE.SYNCED }) }
+        coVerify { taskRoomDao.upsertTaskRoom(match { it.id == "r1" && it.syncState == SYNC_STATE.SYNCED }) }
+        coVerify { prefDatastore.saveSeq(142L) }
+    }
+
+    @Test
+    fun syncData_whenMaxSeqNotHigherOrCallFails_doesNotSaveSeq() = runTest {
+        val personalUseCase = SyncPersonalTasksUseCase(
+            syncRepository, taskDao, taskCompletionDao, prefDatastore, tokenAuthenticator
+        )
+        val roomsUseCase = SyncRoomsUseCase(
+            syncRepository, taskRoomDao, taskForRoomDao, taskCompletionForRoomDao,
+            taskAssigneeForRoomDao, taskRoomMemberDao, roomUserDao, taskRoomSettingsDao,
+            taskForRoomDiscussionMessageDao, prefDatastore, tokenAuthenticator
+        )
+        val useCase = SyncDataUseCase(syncRepository, personalUseCase, roomsUseCase, prefDatastore, tokenAuthenticator)
+
+        coEvery { syncRepository.syncData(142L) } returns Result.success(UnifiedSyncDataDTO(maxSeq = 142L))
+        assertTrue(useCase.execute(sinceSeq = 142L).isSuccess)
+        coVerify(exactly = 0) { prefDatastore.saveSeq(any()) }
+
+        coEvery { syncRepository.syncData(5L) } returns Result.failure(Exception("500 Error"))
+        assertTrue(useCase.execute(sinceSeq = 5L).isFailure)
+        coVerify(exactly = 0) { prefDatastore.saveSeq(any()) }
+    }
+
+    @Test
+    fun unifiedSyncDataDto_deserializesServerSamplePayload() {
+        val sampleJson = """
+            {
+              "personalData": {
+                "tasks": [
+                  {
+                    "id": "75aaeed8-07c7-4a89-a05d-74d9ff63ba38",
+                    "taskName": "Buy groceries",
+                    "userId": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "dueAt": 1765900000000,
+                    "type": 1,
+                    "priority": 2,
+                    "hasDone": false,
+                    "tags": "personal,shopping",
+                    "updatedAt": 1765903774806,
+                    "version": 1,
+                    "belongsToDate": 1765900000000,
+                    "expiryTime": null,
+                    "isDeleted": false
+                  }
+                ],
+                "taskCompletions": [
+                  {
+                    "taskId": "75aaeed8-07c7-4a89-a05d-74d9ff63ba38",
+                    "completionDate": 1765900000000,
+                    "completedBy": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "maxSeq": 15
+              },
+              "roomData": {
+                "rooms": [
+                  {
+                    "id": "room123",
+                    "creatorId": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "title": "Backend Engineering Team",
+                    "password": "hashed_password",
+                    "updatedAt": 1765903774806,
+                    "createdAt": 1765800000000,
+                    "version": 1,
+                    "isDeleted": false,
+                    "settings": {
+                      "allowMembersToCreateTasks": true,
+                      "allowMembersToAssignTasks": true,
+                      "version": 1
+                    }
+                  }
+                ],
+                "tasksForRoom": [
+                  {
+                    "id": "task_room_01",
+                    "roomId": "room123",
+                    "taskName": "Implement Unified Sync Route",
+                    "context": "Backend API cleanup",
+                    "createdBy": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "dueAt": 1765950000000,
+                    "type": 1,
+                    "priority": 1,
+                    "hasDone": false,
+                    "tags": "backend,sync",
+                    "updatedAt": 1765903774806,
+                    "version": 1,
+                    "belongsToDate": 1765900000000,
+                    "expiryTime": null,
+                    "isDeleted": false
+                  }
+                ],
+                "taskCompletionsForRoom": [
+                  {
+                    "taskId": "task_room_01",
+                    "completionDate": 1765900000000,
+                    "completedBy": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "roomMembers": [
+                  {
+                    "room_member_info": {
+                      "memberId": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                      "taskRoomId": "room123",
+                      "isAdmin": true,
+                      "version": 1,
+                      "removedOn": null
+                    },
+                    "user_info": {
+                      "id": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                      "name": "Alice Smith",
+                      "email": "alice@example.com",
+                      "profile": ""
+                    }
+                  }
+                ],
+                "taskAssignments": [
+                  {
+                    "roomId": "room123",
+                    "taskForRoomId": "task_room_01",
+                    "assigneeId": "31ac67ba-dc82-472d-b42c-27b747d65399",
+                    "assignerId": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "assignedAt": 1765903774806,
+                    "version": 1
+                  }
+                ],
+                "taskDiscussionMessages": [
+                  {
+                    "id": "msg_001",
+                    "taskForRoomId": "task_room_01",
+                    "memberId": "db9522da-ab2a-4320-9fbf-1a1cf1695bd4",
+                    "message": "Unified sync endpoint is now active!",
+                    "createdAt": 1765903774806,
+                    "updatedAt": 1765903774806,
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "maxSeq": 142
+              },
+              "maxSeq": 142
+            }
+        """.trimIndent()
+
+        val json = Json { ignoreUnknownKeys = true }
+        val decoded = json.decodeFromString<UnifiedSyncDataDTO>(sampleJson)
+
+        assertEquals(142L, decoded.maxSeq)
+        assertEquals(15L, decoded.personalData.maxSeq)
+        assertEquals(1, decoded.personalData.tasks.size)
+        assertEquals(1, decoded.personalData.taskCompletions.size)
+        assertEquals(142L, decoded.roomData.maxSeq)
+        assertEquals("room123", decoded.roomData.taskAssignments.first().roomId)
+        assertEquals("db9522da-ab2a-4320-9fbf-1a1cf1695bd4", decoded.roomData.taskAssignments.first().assignerId)
+        assertEquals(1765903774806L, decoded.roomData.taskAssignments.first().assignedAt)
     }
 }
