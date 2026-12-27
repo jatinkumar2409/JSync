@@ -38,8 +38,8 @@ import com.example.jsync.presentation.RoomInfoNavKey
 import com.example.jsync.presentation.RoomTasksNavKey
 import com.example.jsync.presentation.SettingsScreen
 import com.example.jsync.presentation.TaskDetailsNavKey
-import com.example.jsync.presentation.auth.AuthScreen
-import com.example.jsync.presentation.auth.AuthScreenViewModel
+import com.example.jsync.presentation.auth.mainAuth.AuthScreen
+import com.example.jsync.presentation.auth.mainAuth.AuthScreenViewModel
 import com.example.jsync.presentation.home.HomeScreen
 import com.example.jsync.presentation.home.HomeViewModel
 import com.example.jsync.presentation.model.ModelDownloaderScreen

@@ -1,7 +1,10 @@
 package com.example.jsync.koin
 
 import com.example.jsync.presentation.agent.AgentConversationViewModel
-import com.example.jsync.presentation.auth.AuthScreenViewModel
+import com.example.jsync.presentation.auth.getEmailForPasswordReset.GetEmailForPasswordResetViewModel
+import com.example.jsync.presentation.auth.mainAuth.AuthScreenViewModel
+import com.example.jsync.presentation.auth.resetPassword.ResetPasswordViewModel
+import com.example.jsync.presentation.auth.verify.VerifyTokenViewModel
 import com.example.jsync.presentation.home.HomeViewModel
 import com.example.jsync.presentation.personalTasks.PersonalTasksViewModel
 import com.example.jsync.presentation.personalTasks.TaskCompletionsViewModel
@@ -17,6 +20,15 @@ val presentationModule = module {
     }
     viewModel {
         AuthScreenViewModel(get(), get(), get())
+    }
+    viewModel {
+        VerifyTokenViewModel()
+    }
+    viewModel {
+        GetEmailForPasswordResetViewModel()
+    }
+    viewModel {
+        ResetPasswordViewModel()
     }
     viewModel {
         PersonalTasksViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get())

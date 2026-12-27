@@ -1,4 +1,4 @@
-package com.example.jsync.presentation.auth
+package com.example.jsync.presentation.auth.mainAuth
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
