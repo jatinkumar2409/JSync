@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.MeetingRoom
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,14 +30,18 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.example.jsync.core.helpers.PermissionHelper
 import com.example.jsync.core.helpers.ui.PermissionRationaleDialog
+import com.example.jsync.presentation.AccountScreen
 import com.example.jsync.presentation.MyRoomsScreen
 import com.example.jsync.presentation.PersonalTasksScreen
+import com.example.jsync.presentation.account.AccountScreen
+import com.example.jsync.presentation.account.AccountViewModel
 import com.example.jsync.presentation.personalTasks.PersonalTasksScreen
 import com.example.jsync.presentation.rooms.myrooms.MyRoomsScreen
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
 @Composable
@@ -135,7 +140,13 @@ fun HomeScreen(
                     selected = currentDestination == MyRoomsScreen,
                     onClick = {
                         if (currentDestination != MyRoomsScreen) {
-                            homeBackStack.add(MyRoomsScreen)
+                            if (homeBackStack.contains(MyRoomsScreen)) {
+                                while (homeBackStack.lastOrNull() != MyRoomsScreen && homeBackStack.size > 1) {
+                                    homeBackStack.removeLastOrNull()
+                                }
+                            } else {
+                                homeBackStack.add(MyRoomsScreen)
+                            }
                         }
                     },
                     icon = {
@@ -145,6 +156,32 @@ fun HomeScreen(
                         )
                     },
                     label = { Text("My Rooms") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = blue80,
+                        selectedTextColor = blue80,
+                        indicatorColor = blue40.copy(alpha = 0.2f)
+                    )
+                )
+                NavigationBarItem(
+                    selected = currentDestination == AccountScreen,
+                    onClick = {
+                        if (currentDestination != AccountScreen) {
+                            if (homeBackStack.contains(AccountScreen)) {
+                                while (homeBackStack.lastOrNull() != AccountScreen && homeBackStack.size > 1) {
+                                    homeBackStack.removeLastOrNull()
+                                }
+                            } else {
+                                homeBackStack.add(AccountScreen)
+                            }
+                        }
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Default.Person,
+                            contentDescription = "Account"
+                        )
+                    },
+                    label = { Text("Account") },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = blue80,
                         selectedTextColor = blue80,
@@ -172,6 +209,13 @@ fun HomeScreen(
                     MyRoomsScreen(
                         navigateToNewRoom = onNewRoomClicked,
                         onRoomClick = onRoomClicked,
+                        onBack = null
+                    )
+                }
+                entry<AccountScreen> {
+                    val accountViewModel: AccountViewModel = koinViewModel()
+                    AccountScreen(
+                        viewModel = accountViewModel,
                         onBack = null
                     )
                 }

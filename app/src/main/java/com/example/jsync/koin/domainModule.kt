@@ -1,5 +1,7 @@
 package com.example.jsync.koin
 
+import com.example.jsync.domain.auth.usecases.ChangeNameUseCase
+import com.example.jsync.domain.auth.usecases.ChangeProfilePictureUseCase
 import com.example.jsync.domain.auth.usecases.SignInUseCase
 import com.example.jsync.domain.auth.usecases.SignUpUseCase
 import com.example.jsync.domain.tasks.usecases.AddTaskCompletionUseCase
@@ -27,6 +29,12 @@ val domainModule = module {
     }
     single {
         com.example.jsync.domain.auth.usecases.LogOutUseCase(get(), get(), get(), get())
+    }
+    single {
+        ChangeProfilePictureUseCase(get(), get(), get(), get())
+    }
+    single {
+        ChangeNameUseCase(get(), get(), get(), get())
     }
     single {
         LoadTasksUseCase(get())

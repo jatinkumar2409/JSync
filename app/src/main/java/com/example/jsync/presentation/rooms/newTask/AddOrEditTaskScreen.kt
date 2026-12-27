@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -492,11 +493,25 @@ fun AddOrEditTaskScreen(
                                         }
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = displayName,
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
+                                    val email = userProfile?.email
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = displayName,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!email.isNullOrBlank()) {
+                                            Text(
+                                                text = email,
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                 }
                                 Checkbox(
                                     checked = memberUi.isAssigned,

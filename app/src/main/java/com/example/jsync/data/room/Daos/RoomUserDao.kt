@@ -32,4 +32,10 @@ interface RoomUserDao {
 
     @Query("DELETE FROM roomUsers WHERE userId = :userId")
     suspend fun deleteUserById(userId: String)
+
+    @Query("UPDATE roomUsers SET profile = :profileUrl WHERE userId = :userId")
+    suspend fun updateUserProfile(userId: String, profileUrl: String)
+
+    @Query("UPDATE roomUsers SET name = :name WHERE userId = :userId")
+    suspend fun updateUserName(userId: String, name: String)
 }

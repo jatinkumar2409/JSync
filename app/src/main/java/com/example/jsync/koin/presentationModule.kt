@@ -31,6 +31,9 @@ val presentationModule = module {
         SettingsViewModel(get(), get())
     }
     viewModel {
+        com.example.jsync.presentation.account.AccountViewModel(get(), get(), get(), get())
+    }
+    viewModel {
         ModelDownloaderViewModel(get())
     }
     viewModel {

@@ -22,7 +22,7 @@ import org.koin.dsl.module
 
 val dataModule = module {
     single<AuthRepository> {
-        AuthRepoImplementation()
+        AuthRepoImplementation(get())
     }
     single<TaskRepository>{
         TaskRepoImplementation(get())

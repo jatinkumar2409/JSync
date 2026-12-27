@@ -164,8 +164,9 @@ class AgentContextHolder(
             members.joinToString("\n") { m ->
                 val profile = usersMap[m.memberId]
                 val name = profile?.name?.ifBlank { "Unknown" } ?: "Unknown"
+                val email = profile?.email?.ifBlank { "No email" } ?: "No email"
                 val role = if (m.memberId == roomCreatorId) "Creator/Admin" else if (m.isAdmin) "Admin" else "Member"
-                "  - $name ($role) [User ID: ${m.memberId}]"
+                "  - $name ($role) [Email: $email, User ID: ${m.memberId}]"
             }
         }
 
@@ -194,7 +195,7 @@ class AgentContextHolder(
             STRICT DENIAL, SCOPE & TOOL CALLING RULES:
             1. If the user asks to create a room, join a room, leave a room, rename/update/delete a room, change room settings, list rooms, view/add/remove room members, or perform ANY room-level operation (or anything involving a different room), IMMEDIATELY DENY the request politely WITHOUT calling ANY existing tool. Never substitute createTaskForRoom or any other tool for a room-level request.
             2. ALWAYS use the current Room ID (`taskRoomId = "$roomId"`) for EVERY tool call. Never invent, change, or guess another room ID.
-            3. NEVER fabricate, guess, or fall back to random IDs for taskId, taskForRoomId, or assigneeId. Call getTasksForRoomByDate / getAllTasksForRoom for task IDs, and use the exact User IDs listed under Active Room Members above for assigneeId. If an assignee or task cannot be found, stop and ask the user instead of guessing.
+            3. NEVER fabricate, guess, or fall back to random IDs for taskId, taskForRoomId, or assigneeId. Call getTasksForRoomByDate / getAllTasksForRoom for task IDs, and match members by name or email to use the exact User IDs listed under Active Room Members above for assigneeId (never pass an email string as assigneeId). If an assignee or task cannot be found, stop and ask the user instead of guessing.
             4. Respect room permissions: if the user is not allowed to create/update/delete or assign tasks (or a tool returns a permission Error), explain the denial clearly without claiming success. Any active member may mark or unmark tasks as completed via toggleRoomTaskCompletion.
             5. Whenever a tool call succeeds, provide a clear confirmation response summarizing what was completed.
 

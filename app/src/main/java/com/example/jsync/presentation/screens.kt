@@ -35,6 +35,9 @@ data object PersonalTasksScreen : NavKey
 data object MyRoomsScreen : NavKey
 
 @Serializable
+data object AccountScreen : NavKey
+
+@Serializable
 data object NewRoomScreen : NavKey
 
 @Serializable
