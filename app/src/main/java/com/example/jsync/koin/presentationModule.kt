@@ -19,10 +19,10 @@ val presentationModule = module {
         AuthScreenViewModel(get(), get(), get())
     }
     viewModel {
-        PersonalTasksViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
+        PersonalTasksViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
     viewModel {
-        TasksViewModel(get(), get(), get(), get(), get(), get(), get())
+        TasksViewModel(get(), get(), get(), get(), get())
     }
     viewModel {
         TaskCompletionsViewModel(get(), get(), get())
@@ -50,7 +50,7 @@ val presentationModule = module {
     }
     viewModel {
         com.example.jsync.presentation.rooms.roomTasks.RoomTasksViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
     viewModel {

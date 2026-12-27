@@ -16,7 +16,6 @@ import com.example.jsync.data.websockets.impls.WebSocketSyncManager
 import com.example.jsync.domain.tasks.repos.MainRepository
 import com.example.jsync.domain.tasks.repos.TaskCompletionRepo
 import com.example.jsync.domain.tasks.usecases.GetTasksOfDateUseCase
-import com.example.jsync.domain.tasks.usecases.LoadTaskCompletionsServerUseCase
 import com.example.jsync.domain.tasks.usecases.LoadTaskCompletionsUseCase
 import com.example.jsync.domain.tasks.usecases.UpdateTaskUseCase
 import com.example.jsync.domain.websockets.repo.WebSocketsRepo
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -45,7 +43,6 @@ class PersonalTasksViewModel(
     private val mainRepo: MainRepository,
     private val updateTaskUseCase: UpdateTaskUseCase,
     private val getTasksOfDateUseCase: GetTasksOfDateUseCase,
-    private val loadTaskCompletionsServerUseCase: LoadTaskCompletionsServerUseCase,
     private val loadTaskCompletionsUseCase: LoadTaskCompletionsUseCase,
     private val webSocketSyncManager: WebSocketSyncManager
 ) : ViewModel() {
@@ -121,20 +118,6 @@ class PersonalTasksViewModel(
 
     fun updateSelectedDate(date: Long) {
         selectedDate_.value = date
-    }
-
-    fun loadTasksCompletionsOfDate() {
-        viewModelScope.launch {
-            try {
-                val toBeDeleted = prefDatastore.getToBeDeletedTaskCompletions().first()
-                val date = selectedDate_.value
-                loadTaskCompletionsServerUseCase.executeOfDate(date, toBeDeleted) { err ->
-                    viewModelScope.launch { _errorFlow.emit(err) }
-                }
-            } catch (e: Exception) {
-                _errorFlow.emit(e.message.toString())
-            }
-        }
     }
 
     fun upsertTaskLocally(task: TaskEntity) {

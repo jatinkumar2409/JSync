@@ -84,11 +84,15 @@ class TaskForRoomTools(
     private fun resolveTargetRoomId(requestedRoomId: String): Pair<String?, String?> {
         val scopedRoomId = activeRoomId
         if (scopedRoomId.isNullOrBlank()) {
-            return null to "Error: No active room is currently selected."
+            val err = "Error: No active room is currently selected."
+            Log.w(TAG, "resolveTargetRoomId failed: $err")
+            return null to err
         }
         val trimmedRequest = requestedRoomId.trim()
         if (trimmedRequest.isNotBlank() && trimmedRequest != scopedRoomId) {
-            return null to "Error: Denied. Operations are strictly limited to the current room '$scopedRoomId'; you cannot access or create tasks in another room ('$trimmedRequest')."
+            val err = "Error: Denied. Operations are strictly limited to the current room '$scopedRoomId'; you cannot access or create tasks in another room ('$trimmedRequest')."
+            Log.w(TAG, "resolveTargetRoomId denied: $err")
+            return null to err
         }
         return scopedRoomId to null
     }
@@ -100,7 +104,9 @@ class TaskForRoomTools(
         }
         val room = taskRoomDao.getTaskRoomById(targetRoomId)
         if (room == null || room.isDeleted) {
-            return null to "Error: Room not found with ID '$targetRoomId'."
+            val err = "Error: Room not found with ID '$targetRoomId'."
+            Log.w(TAG, "requireValidRoom failed: $err")
+            return null to err
         }
         return room to null
     }
@@ -113,11 +119,15 @@ class TaskForRoomTools(
         if (roomErr != null || room == null) return null to roomErr
 
         if (taskId.isBlank()) {
-            return null to "Error: 'taskId' is required. Call getTasksForRoomByDate or getAllTasksForRoom first to obtain the exact task ID."
+            val err = "Error: 'taskId' is required. Call getTasksForRoomByDate or getAllTasksForRoom first to obtain the exact task ID."
+            Log.w(TAG, "requireExistingRoomTask failed: $err")
+            return null to err
         }
         val existingTask = taskForRoomDao.getTaskForRoomById(taskId)
         if (existingTask == null || existingTask.isDeleted || existingTask.taskRoomId != room.id) {
-            return null to "Error: Task with ID '$taskId' was not found in current room '${room.id}'."
+            val err = "Error: Task with ID '$taskId' was not found in current room '${room.id}'."
+            Log.w(TAG, "requireExistingRoomTask failed: $err")
+            return null to err
         }
         return existingTask to null
     }
@@ -159,10 +169,17 @@ class TaskForRoomTools(
     ): String {
         return try {
             val userId = requireAuthenticatedUser()
-                ?: return "Error: User is not authenticated. User ID is empty."
+            Log.i(TAG, "TOOL CALL: createTaskForRoom(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskName='$taskName', type=$type, priority=$priority, hasDone=$hasDone, dueAt=$dueAt, belongsToDate=$belongsToDate, tags='$tags', assigneeIds='$assigneeIds', userId='$userId')")
+            if (userId == null) {
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "createTaskForRoom aborted: $err")
+                return err
+            }
 
             if (taskName.isBlank()) {
-                return "Error: 'taskName' cannot be empty."
+                val err = "Error: 'taskName' cannot be empty."
+                Log.w(TAG, "createTaskForRoom aborted: $err")
+                return err
             }
 
             runBlocking(Dispatchers.IO) {
@@ -206,7 +223,9 @@ class TaskForRoomTools(
                 val assigneeSuffix = if (assigneeEntities.isNotEmpty()) {
                     " with ${assigneeEntities.size} assignee(s)"
                 } else ""
-                "Room task '${created.taskName}' created successfully in room '$targetRoomId' (Task ID: ${created.id})$assigneeSuffix."
+                val response = "Room task '${created.taskName}' created successfully in room '$targetRoomId' (Task ID: ${created.id})$assigneeSuffix."
+                Log.i(TAG, "TOOL SUCCESS: createTaskForRoom -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "createTaskForRoom error", e)
@@ -220,8 +239,11 @@ class TaskForRoomTools(
         @ToolParam(description = "Date timestamp in milliseconds. Pass 0 for today.") belongsToDate: Double = 0.0
     ): String {
         return try {
+            Log.i(TAG, "TOOL CALL: getTasksForRoomByDate(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', belongsToDate=$belongsToDate)")
             if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "getTasksForRoomByDate aborted: $err")
+                return err
             }
             val targetDate = if (belongsToDate > 0) belongsToDate.toLong() else System.currentTimeMillis()
 
@@ -231,6 +253,7 @@ class TaskForRoomTools(
 
                 val taskItems = loadTasksForRoomByDateUseCase.execute(room.id, targetDate).first()
                 val completions = loadTaskCompletionsForRoomUseCase.executeOfDate(room.id, targetDate).first()
+                Log.i(TAG, "TOOL SUCCESS: getTasksForRoomByDate -> roomId='${room.id}', date=${timeHelper.formatDate(targetDate)}, tasks=${taskItems.size}, completions=${completions.size}")
 
                 if (taskItems.isEmpty()) {
                     "No tasks found in room '${room.title}' for ${timeHelper.formatDate(targetDate)}."
@@ -256,8 +279,11 @@ class TaskForRoomTools(
         @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = ""
     ): String {
         return try {
+            Log.i(TAG, "TOOL CALL: getAllTasksForRoom(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId')")
             if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "getAllTasksForRoom aborted: $err")
+                return err
             }
             runBlocking(Dispatchers.IO) {
                 val (room, roomErr) = requireValidRoom(taskRoomId)
@@ -265,6 +291,7 @@ class TaskForRoomTools(
 
                 val tasks = getTasksForRoomUseCase.execute(room.id).first()
                 val completions = loadTaskCompletionsForRoomUseCase.executeAll(room.id).first()
+                Log.i(TAG, "TOOL SUCCESS: getAllTasksForRoom -> roomId='${room.id}', tasks=${tasks.size}, completions=${completions.size}")
                 if (tasks.isEmpty()) {
                     "No active tasks found in room '${room.title}'."
                 } else {
@@ -296,8 +323,11 @@ class TaskForRoomTools(
         @ToolParam(description = "Optional due date timestamp in milliseconds. Pass 0 to keep existing.") dueAt: Double = 0.0
     ): String {
         return try {
+            Log.i(TAG, "TOOL CALL: updateTaskForRoom(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskId='$taskId', newTaskName='$newTaskName', priority=$priority, hasDone=$hasDone, tags='$tags', dueAt=$dueAt)")
             if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "updateTaskForRoom aborted: $err")
+                return err
             }
             runBlocking(Dispatchers.IO) {
                 val (existingTask, err) = requireExistingRoomTask(taskRoomId, taskId)
@@ -313,7 +343,9 @@ class TaskForRoomTools(
                 )
 
                 val updated = updateTaskForRoomUseCase.execute(updatedEntity)
-                "Room task '${updated.taskName}' (ID: ${updated.id}) in room '${updated.taskRoomId}' updated successfully."
+                val response = "Room task '${updated.taskName}' (ID: ${updated.id}) in room '${updated.taskRoomId}' updated successfully."
+                Log.i(TAG, "TOOL SUCCESS: updateTaskForRoom -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "updateTaskForRoom error", e)
@@ -329,7 +361,12 @@ class TaskForRoomTools(
     ): String {
         return try {
             val userId = requireAuthenticatedUser()
-                ?: return "Error: User is not authenticated. User ID is empty."
+            Log.i(TAG, "TOOL CALL: toggleRoomTaskCompletion(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskId='$taskId', isDone=$isDone, userId='$userId')")
+            if (userId == null) {
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "toggleRoomTaskCompletion aborted: $err")
+                return err
+            }
 
             runBlocking(Dispatchers.IO) {
                 val (existingTask, err) = requireExistingRoomTask(taskRoomId, taskId)
@@ -363,7 +400,9 @@ class TaskForRoomTools(
                     }
                 }
                 val statusLabel = if (isDone) "completed" else "pending"
-                "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) marked as $statusLabel successfully."
+                val response = "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) marked as $statusLabel successfully."
+                Log.i(TAG, "TOOL SUCCESS: toggleRoomTaskCompletion -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "toggleRoomTaskCompletion error", e)
@@ -377,15 +416,20 @@ class TaskForRoomTools(
         @ToolParam(description = "Exact ID of the room task to delete.") taskId: String
     ): String {
         return try {
+            Log.i(TAG, "TOOL CALL: deleteTaskForRoom(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskId='$taskId')")
             if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "deleteTaskForRoom aborted: $err")
+                return err
             }
             runBlocking(Dispatchers.IO) {
                 val (existingTask, err) = requireExistingRoomTask(taskRoomId, taskId)
                 if (err != null || existingTask == null) return@runBlocking err ?: "Error: Task not found."
 
                 deleteTaskForRoomUseCase.execute(existingTask)
-                "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) deleted from room '${existingTask.taskRoomId}' successfully."
+                val response = "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) deleted from room '${existingTask.taskRoomId}' successfully."
+                Log.i(TAG, "TOOL SUCCESS: deleteTaskForRoom -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "deleteTaskForRoom error", e)
@@ -401,10 +445,17 @@ class TaskForRoomTools(
     ): String {
         return try {
             val userId = requireAuthenticatedUser()
-                ?: return "Error: User is not authenticated. User ID is empty."
+            Log.i(TAG, "TOOL CALL: assignUserToRoomTask(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskForRoomId='$taskForRoomId', assigneeId='$assigneeId', userId='$userId')")
+            if (userId == null) {
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "assignUserToRoomTask aborted: $err")
+                return err
+            }
 
             if (assigneeId.isBlank()) {
-                return "Error: 'assigneeId' is required. Use an exact User ID from the Active Room Members list in the system prompt."
+                val err = "Error: 'assigneeId' is required. Use an exact User ID from the Active Room Members list in the system prompt."
+                Log.w(TAG, "assignUserToRoomTask aborted: $err")
+                return err
             }
 
             runBlocking(Dispatchers.IO) {
@@ -418,7 +469,9 @@ class TaskForRoomTools(
                     assignedBy = userId
                 )
                 assignUserToTaskUseCase.execute(entity)
-                "User '$assigneeId' assigned to task '${existingTask.taskName}' (ID: $taskForRoomId) successfully."
+                val response = "User '$assigneeId' assigned to task '${existingTask.taskName}' (ID: $taskForRoomId) successfully."
+                Log.i(TAG, "TOOL SUCCESS: assignUserToRoomTask -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "assignUserToRoomTask error", e)
@@ -433,12 +486,17 @@ class TaskForRoomTools(
         @ToolParam(description = "Exact user ID of the assignee to remove.") assigneeId: String
     ): String {
         return try {
+            Log.i(TAG, "TOOL CALL: removeTaskAssignment(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskForRoomId='$taskForRoomId', assigneeId='$assigneeId')")
             if (requireAuthenticatedUser() == null) {
-                return "Error: User is not authenticated. User ID is empty."
+                val err = "Error: User is not authenticated. User ID is empty."
+                Log.w(TAG, "removeTaskAssignment aborted: $err")
+                return err
             }
 
             if (assigneeId.isBlank()) {
-                return "Error: 'assigneeId' is required."
+                val err = "Error: 'assigneeId' is required."
+                Log.w(TAG, "removeTaskAssignment aborted: $err")
+                return err
             }
 
             runBlocking(Dispatchers.IO) {
@@ -446,10 +504,16 @@ class TaskForRoomTools(
                 if (err != null || existingTask == null) return@runBlocking err ?: "Error: Task not found."
 
                 val existingAssignee = taskAssigneeForRoomDao.getAssignee(existingTask.taskRoomId, taskForRoomId, assigneeId)
-                    ?: return@runBlocking "Error: User '$assigneeId' is not assigned to task '$taskForRoomId'."
+                if (existingAssignee == null) {
+                    val notFound = "Error: User '$assigneeId' is not assigned to task '$taskForRoomId'."
+                    Log.w(TAG, "removeTaskAssignment aborted: $notFound")
+                    return@runBlocking notFound
+                }
 
                 removeTaskAssignmentUseCase.execute(existingAssignee)
-                "Removed assignment for user '$assigneeId' from task '${existingTask.taskName}' (ID: $taskForRoomId) successfully."
+                val response = "Removed assignment for user '$assigneeId' from task '${existingTask.taskName}' (ID: $taskForRoomId) successfully."
+                Log.i(TAG, "TOOL SUCCESS: removeTaskAssignment -> $response")
+                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "removeTaskAssignment error", e)

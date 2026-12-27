@@ -11,6 +11,8 @@ import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.ExperimentalApi
+import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
@@ -24,6 +26,7 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+@OptIn(ExperimentalApi::class)
 class ModelManagerImpl(
     private val context: Context,
     private val modelDownloader: ModelDownloader,
@@ -43,9 +46,10 @@ class ModelManagerImpl(
     init {
         try {
             Engine.setNativeMinLogSeverity(LogSeverity.VERBOSE)
-            Log.d(TAG, "LiteRT native log severity set to VERBOSE")
+            ExperimentalFlags.convertCamelToSnakeCaseInToolDescription = false
+            Log.d(TAG, "LiteRT native log severity set to VERBOSE; convertCamelToSnakeCaseInToolDescription=false")
         } catch (e: Throwable) {
-            Log.w(TAG, "Failed to set native log severity", e)
+            Log.w(TAG, "Failed to configure LiteRT flags/log severity", e)
         }
     }
 
@@ -100,10 +104,10 @@ class ModelManagerImpl(
             conversation?.close()
             conversation = null
 
-            Log.d(TAG, "Creating Conversation for source=$source with ${toolSets.size} toolSet(s)")
+            val toolProviders = toolSets.map { tool(it) }
             val conversationConfig = ConversationConfig(
                 systemInstruction = Contents.of(systemPrompt),
-                tools = toolSets.map { tool(it) },
+                tools = toolProviders,
                 automaticToolCalling = true
             )
             conversation = activeEngine.createConversation(conversationConfig)

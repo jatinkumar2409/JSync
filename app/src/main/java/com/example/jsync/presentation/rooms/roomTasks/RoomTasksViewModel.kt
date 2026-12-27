@@ -19,9 +19,7 @@ import com.example.jsync.domain.tasksForRoom.usecases.AddTaskCompletionForRoomUs
 import com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskCompletionForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.GetRoomCalendarDatesUseCase
-import com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomServerUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomUseCase
-import com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateServerUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.MarkTaskForRoomCompletionUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.RetryTaskCompletionForRoomUseCase
@@ -54,8 +52,6 @@ class RoomTasksViewModel(
     private val deleteTaskCompletionForRoomUseCase: DeleteTaskCompletionForRoomUseCase,
     private val retryTaskForRoomUseCase: RetryTaskForRoomUseCase,
     private val retryTaskCompletionForRoomUseCase: RetryTaskCompletionForRoomUseCase,
-    private val loadTasksForRoomByDateServerUseCase: LoadTasksForRoomByDateServerUseCase,
-    private val loadTaskCompletionsForRoomServerUseCase: LoadTaskCompletionsForRoomServerUseCase,
     private val taskForRoomDao: TaskForRoomDao,
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
     private val networkObserver: NetworkObserver,
@@ -193,29 +189,6 @@ class RoomTasksViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             networkObserver.observeNetwork().collect { isConnected ->
                 _networkStatus.value = isConnected
-            }
-        }
-    }
-
-    fun loadRoomTasksFromServer() {
-        val roomId = _currentRoomId.value
-        val date = _selectedDate.value
-        if (roomId.isBlank()) return
-
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                val startOfDay = timeHelper.getStartOfDay(date)
-                val endOfDay = timeHelper.getEndOfDay(date)
-
-                loadTasksForRoomByDateServerUseCase.execute(roomId, startOfDay, endOfDay) { err ->
-                    viewModelScope.launch { _errorFlow.emit(err) }
-                }
-
-                loadTaskCompletionsForRoomServerUseCase.execute(roomId, startOfDay, endOfDay) { err ->
-                    viewModelScope.launch { _errorFlow.emit(err) }
-                }
-            } catch (e: Exception) {
-                _errorFlow.emit(e.message ?: "Failed to refresh room tasks")
             }
         }
     }

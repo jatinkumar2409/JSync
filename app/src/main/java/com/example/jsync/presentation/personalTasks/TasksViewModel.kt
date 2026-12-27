@@ -4,7 +4,6 @@ import android.util.Log
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.toTaskEntity
 import com.example.jsync.data.models.TaskDTO
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -13,7 +12,6 @@ import com.example.jsync.data.room.entities.TaskEntity
 import com.example.jsync.domain.tasks.usecases.AddTaskUseCase
 import com.example.jsync.domain.tasks.usecases.DeleteTaskUseCase
 import com.example.jsync.domain.tasks.usecases.LoadAllTasksUseCase
-import com.example.jsync.domain.tasks.usecases.LoadTasksServerUseCase
 import com.example.jsync.domain.tasks.usecases.ObserveWebSocketStateUseCase
 import com.example.jsync.domain.tasks.usecases.RetryTaskUseCase
 import kotlinx.coroutines.Dispatchers
@@ -23,11 +21,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 
 class TasksViewModel(
-    private val networkObserver: NetworkObserver,
     private val addTaskUseCase: AddTaskUseCase,
     private val deleteTaskUseCase: DeleteTaskUseCase,
     private val loadAllTasksUseCase: LoadAllTasksUseCase,
-    private val loadTasksServerUseCase: LoadTasksServerUseCase,
     private val retryTaskUseCase: RetryTaskUseCase,
     observeWebSocketStateUseCase: ObserveWebSocketStateUseCase
 ) : ViewModel() {
@@ -47,26 +43,6 @@ class TasksViewModel(
             loadAllTasksUseCase.execute().collect { tasks ->
                 Log.d("tasksTag", "All tasks are $tasks")
             }
-        }
-    }
-
-    fun loadTasksWithNetworkStatus() {
-        viewModelScope.launch(Dispatchers.IO) {
-            networkObserver.observeNetwork().collect { it ->
-                if (it) {
-                    loadTasks()
-                }
-            }
-        }
-    }
-
-    fun loadTasks() {
-        viewModelScope.launch(Dispatchers.IO) {
-            isLoading.value = true
-            loadTasksServerUseCase.execute { err ->
-                viewModelScope.launch { _errorFlow.emit(err) }
-            }
-            isLoading.value = false
         }
     }
 

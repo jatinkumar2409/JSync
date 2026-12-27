@@ -48,7 +48,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -316,18 +315,10 @@ fun RoomTasksScreen(
             }
         }
     ) { paddingValues ->
-        PullToRefreshBox(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            isRefreshing = false,
-            onRefresh = {
-                if (networkStatus) {
-                    viewModel.loadRoomTasksFromServer()
-                } else {
-                    Toast.makeText(context, "Connect to internet to refresh", Toast.LENGTH_SHORT).show()
-                }
-            }
+                .padding(paddingValues)
         ) {
             Column(
                 modifier = Modifier
