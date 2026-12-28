@@ -4,7 +4,6 @@ import android.util.Log
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,13 +46,14 @@ class TokenAuthenticator(
                     manageToken.saveTokens(access = newAccessToken, refresh = refreshToken)
                     newAccessToken
                 } else {
-                    val error = response.bodyAsText()
-                    Log.e("TokenAuthenticator", "Failed to rotate access token: $error")
-                    throw Exception(error)
+                    val error = RetryRequest.fromErrorResponse(response, "Failed to rotate token")
+                    Log.e("TokenAuthenticator", "Failed to rotate access token: ${error.message}")
+                    throw error
                 }
             } catch (e: Exception) {
-                Log.e("TokenAuthenticator", "Error rotating access token: ${e.message}")
-                throw Exception("Failed to rotate token: ${e.message}")
+                val mapped = RetryRequest.toRepoException(e, "Failed to rotate token")
+                Log.e("TokenAuthenticator", "Error rotating access token: ${mapped.message}")
+                throw mapped
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.example.jsync.presentation.auth.verify
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,14 +13,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.MarkEmailRead
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Password
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +33,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,6 +49,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -52,7 +62,7 @@ import com.example.jsync.ui.theme.blue80
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
-fun VerifyTokenScreen(
+fun VerifyTokenAndResetPasswordScreen(
     purpose: VerificationTokenPurpose,
     viewModel: VerifyTokenViewModel = koinViewModel(),
     onBack: () -> Unit = {},
@@ -60,38 +70,52 @@ fun VerifyTokenScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    VerifyTokenScreenContent(
+    val handleBack: () -> Unit = {
+        if (!uiState.isSubmitting) {
+            viewModel.clearTemporaryAuthData(purpose)
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = !uiState.isSubmitting) {
+        handleBack()
+    }
+
+    VerifyTokenAndResetPasswordContent(
         purpose = purpose,
         uiState = uiState,
-        onBack = onBack,
+        onBack = handleBack,
         onTokenChanged = viewModel::onTokenChanged,
-        onVerifyClick = { viewModel.verifyToken(purpose, onVerified) },
+        onPasswordChanged = viewModel::onPasswordChanged,
+        onConfirmPasswordChanged = viewModel::onConfirmPasswordChanged,
+        onTogglePasswordVisibility = viewModel::togglePasswordVisibility,
+        onToggleConfirmPasswordVisibility = viewModel::toggleConfirmPasswordVisibility,
+        onSubmitClick = { viewModel.submit(purpose, onVerified) },
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VerifyTokenScreenContent(
+private fun VerifyTokenAndResetPasswordContent(
     purpose: VerificationTokenPurpose,
     uiState: VerifyTokenUiState,
     onBack: () -> Unit = {},
     onTokenChanged: (String) -> Unit = {},
-    onVerifyClick: () -> Unit = {},
+    onPasswordChanged: (String) -> Unit = {},
+    onConfirmPasswordChanged: (String) -> Unit = {},
+    onTogglePasswordVisibility: () -> Unit = {},
+    onToggleConfirmPasswordVisibility: () -> Unit = {},
+    onSubmitClick: () -> Unit = {},
 ) {
-    val title = when (purpose) {
-        VerificationTokenPurpose.EMAIL_VERIFICATION -> "Verify Email"
-        VerificationTokenPurpose.PASSWORD_RESET -> "Verify Reset Code"
+    val isPasswordReset = purpose == VerificationTokenPurpose.PASSWORD_RESET
+    val title = if (isPasswordReset) "Reset Password" else "Verify Email"
+    val subtitle = if (isPasswordReset) {
+        "Enter the 6-digit verification token sent to your email and set your new password."
+    } else {
+        "Enter the 6-digit verification token sent to your email address to verify your account."
     }
-    val subtitle = when (purpose) {
-        VerificationTokenPurpose.EMAIL_VERIFICATION ->
-            "Enter the 6-digit verification token sent to your email address to verify your account."
-        VerificationTokenPurpose.PASSWORD_RESET ->
-            "Enter the 6-digit verification token sent to your email address to continue resetting your password."
-    }
-    val headerIcon = when (purpose) {
-        VerificationTokenPurpose.EMAIL_VERIFICATION -> Icons.Default.MarkEmailRead
-        VerificationTokenPurpose.PASSWORD_RESET -> Icons.Default.VerifiedUser
-    }
+    val headerIcon = if (isPasswordReset) Icons.Default.LockReset else Icons.Default.MarkEmailRead
+    val actionButtonText = if (isPasswordReset) "Set Password" else "Verify Token"
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -123,6 +147,7 @@ private fun VerifyTokenScreenContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -163,9 +188,12 @@ private fun VerifyTokenScreenContent(
             SixDigitTokenField(
                 token = uiState.token,
                 isError = uiState.tokenError != null,
-                enabled = !uiState.isVerifying,
+                enabled = !uiState.isSubmitting,
+                imeAction = if (isPasswordReset) ImeAction.Next else ImeAction.Done,
                 onTokenChanged = onTokenChanged,
-                onDone = onVerifyClick,
+                onDone = {
+                    if (!isPasswordReset) onSubmitClick()
+                },
             )
 
             if (uiState.tokenError != null) {
@@ -178,11 +206,52 @@ private fun VerifyTokenScreenContent(
                 )
             }
 
+            if (isPasswordReset) {
+                Spacer(modifier = Modifier.height(24.dp))
+
+                PasswordInputField(
+                    value = uiState.password,
+                    onValueChange = onPasswordChanged,
+                    label = "New Password",
+                    placeholder = "Enter new password",
+                    isVisible = uiState.isPasswordVisible,
+                    onToggleVisibility = onTogglePasswordVisibility,
+                    enabled = !uiState.isSubmitting,
+                    errorText = uiState.passwordError,
+                    imeAction = ImeAction.Next,
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                PasswordInputField(
+                    value = uiState.confirmPassword,
+                    onValueChange = onConfirmPasswordChanged,
+                    label = "Confirm Password",
+                    placeholder = "Re-enter new password",
+                    isVisible = uiState.isConfirmPasswordVisible,
+                    onToggleVisibility = onToggleConfirmPasswordVisibility,
+                    enabled = !uiState.isSubmitting,
+                    errorText = uiState.confirmPasswordError,
+                    imeAction = ImeAction.Done,
+                    onDone = onSubmitClick,
+                )
+            }
+
+            if (uiState.submitError != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = uiState.submitError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
             Spacer(modifier = Modifier.height(28.dp))
 
             Button(
-                onClick = onVerifyClick,
-                enabled = uiState.isTokenComplete && !uiState.isVerifying,
+                onClick = onSubmitClick,
+                enabled = uiState.canSubmit(purpose),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -192,7 +261,7 @@ private fun VerifyTokenScreenContent(
                     contentColor = Color.White,
                 ),
             ) {
-                if (uiState.isVerifying) {
+                if (uiState.isSubmitting) {
                     CircularProgressIndicator(
                         color = Color.White,
                         strokeWidth = 2.dp,
@@ -200,7 +269,7 @@ private fun VerifyTokenScreenContent(
                     )
                 } else {
                     Text(
-                        text = "Verify",
+                        text = actionButtonText,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -211,10 +280,70 @@ private fun VerifyTokenScreenContent(
 }
 
 @Composable
+private fun PasswordInputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    isVisible: Boolean,
+    onToggleVisibility: () -> Unit,
+    enabled: Boolean,
+    errorText: String?,
+    imeAction: ImeAction,
+    onDone: () -> Unit = {},
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        placeholder = { Text(placeholder) },
+        leadingIcon = {
+            Icon(
+                imageVector = Icons.Default.Password,
+                contentDescription = null,
+                tint = blue80,
+            )
+        },
+        trailingIcon = {
+            IconButton(onClick = onToggleVisibility) {
+                Icon(
+                    imageVector = if (isVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                    contentDescription = if (isVisible) "Hide $label" else "Show $label",
+                )
+            }
+        },
+        visualTransformation = if (isVisible) VisualTransformation.None else PasswordVisualTransformation(),
+        singleLine = true,
+        enabled = enabled,
+        isError = errorText != null,
+        supportingText = if (errorText != null) {
+            { Text(errorText) }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            imeAction = imeAction,
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = { onDone() },
+        ),
+        shape = RoundedCornerShape(12.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = blue80,
+            focusedLabelColor = blue80,
+            cursorColor = blue80,
+        ),
+    )
+}
+
+@Composable
 private fun SixDigitTokenField(
     token: String,
     isError: Boolean,
     enabled: Boolean,
+    imeAction: ImeAction,
     onTokenChanged: (String) -> Unit,
     onDone: () -> Unit,
 ) {
@@ -226,7 +355,7 @@ private fun SixDigitTokenField(
         cursorBrush = SolidColor(blue80),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Number,
-            imeAction = ImeAction.Done,
+            imeAction = imeAction,
         ),
         keyboardActions = KeyboardActions(
             onDone = { onDone() },
@@ -279,7 +408,7 @@ private fun SixDigitTokenField(
 @Composable
 private fun VerifyEmailTokenPreview() {
     JSyncTheme(darkTheme = false) {
-        VerifyTokenScreenContent(
+        VerifyTokenAndResetPasswordContent(
             purpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
             uiState = VerifyTokenUiState(token = "4829"),
         )
@@ -290,9 +419,13 @@ private fun VerifyEmailTokenPreview() {
 @Composable
 private fun VerifyPasswordResetTokenPreview() {
     JSyncTheme(darkTheme = true) {
-        VerifyTokenScreenContent(
+        VerifyTokenAndResetPasswordContent(
             purpose = VerificationTokenPurpose.PASSWORD_RESET,
-            uiState = VerifyTokenUiState(token = "482910"),
+            uiState = VerifyTokenUiState(
+                token = "482910",
+                password = "secret123",
+                confirmPassword = "secret123",
+            ),
         )
     }
 }

@@ -6,7 +6,6 @@ import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.data.models.AddTaskRoomDTO
-import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.JoinRoomsResponseDTO
 import com.example.jsync.data.models.JoinTaskRoomDTO
 import com.example.jsync.data.models.TaskRoomDTO
@@ -34,21 +33,25 @@ class RoomsRepoImplementation(
     override suspend fun getJoinedRooms(): Result<List<TaskRoomDTO>> {
         return try {
             val rooms = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
-                val token = manageToken.getAccessToken() ?: ""
-                val response = client.get("/get_joined_rooms") {
-                    header("Authorization", "Bearer $token")
-                }
-                if (response.status.isSuccess()) {
-                    response.body<List<TaskRoomDTO>>()
-                } else {
-                    val errorBody = response.body<ErrorResponse>()
-                    throw Exception(errorBody.detail)
+                try {
+                    val token = manageToken.getAccessToken() ?: ""
+                    val response = client.get("/get_joined_rooms") {
+                        header("Authorization", "Bearer $token")
+                    }
+                    if (response.status.isSuccess()) {
+                        response.body<List<TaskRoomDTO>>()
+                    } else {
+                        throw RetryRequest.fromErrorResponse(response, "Failed to fetch joined rooms")
+                    }
+                } catch (e: Exception) {
+                    throw RetryRequest.toRepoException(e, "Failed to fetch joined rooms")
                 }
             }
             Result.success(rooms)
         } catch (e: Exception) {
-            Log.e("RoomsRepoImpl", "Failed to fetch joined rooms: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to fetch joined rooms")
+            Log.e("RoomsRepoImpl", "Failed to fetch joined rooms: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -64,12 +67,12 @@ class RoomsRepoImplementation(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to create room"))
             }
         } catch (e: Exception) {
-            Log.e("RoomsRepoImpl", "Error creating room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to create room")
+            Log.e("RoomsRepoImpl", "Error creating room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -85,12 +88,12 @@ class RoomsRepoImplementation(
             if (response.status.isSuccess()) {
                 Result.success(response.body<JoinRoomsResponseDTO>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to join room"))
             }
         } catch (e: Exception) {
-            Log.e("RoomsRepoImpl", "Error joining room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to join room")
+            Log.e("RoomsRepoImpl", "Error joining room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

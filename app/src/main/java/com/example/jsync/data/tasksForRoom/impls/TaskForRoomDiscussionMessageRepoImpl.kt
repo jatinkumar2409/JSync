@@ -2,11 +2,13 @@ package com.example.jsync.data.tasksForRoom.impls
 
 import android.util.Log
 import com.example.jsync.core.helpers.GetClient
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.data.models.StaleTaskDiscussionMessageError
 import com.example.jsync.data.models.StaleTaskDiscussionMessageException
 import com.example.jsync.data.models.TaskForRoomDiscussionMessageDTO
 import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomDiscussionMessageRepository
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -31,6 +33,23 @@ class TaskForRoomDiscussionMessageRepoImpl(
 
     private val json = Json { ignoreUnknownKeys = true }
 
+    private fun parseConflictOrRaw(errorText: String): Exception {
+        return try {
+            val staleError = json.decodeFromString<StaleTaskDiscussionMessageError>(errorText)
+            StaleTaskDiscussionMessageException(staleError)
+        } catch (_: Exception) {
+            Exception(errorText)
+        }
+    }
+
+    private suspend fun mapException(e: Exception, fallbackMessage: String): Throwable {
+        if (e is ResponseException && e.response.status == HttpStatusCode.Conflict) {
+            val errorText = runCatching { e.response.bodyAsText() }.getOrDefault("")
+            return parseConflictOrRaw(errorText)
+        }
+        return RetryRequest.toRepoException(e, fallbackMessage)
+    }
+
     override suspend fun addTaskForRoomDiscussionMessage(dto: TaskForRoomDiscussionMessageDTO): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""
@@ -42,12 +61,12 @@ class TaskForRoomDiscussionMessageRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorText = response.bodyAsText()
-                Result.failure(Exception(errorText))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to add discussion message"))
             }
         } catch (e: Exception) {
-            Log.e("TaskDiscussionMsgRepo", "Error adding discussion message: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to add discussion message")
+            Log.e("TaskDiscussionMsgRepo", "Error adding discussion message: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -62,20 +81,14 @@ class TaskForRoomDiscussionMessageRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else if (response.status == HttpStatusCode.Conflict) {
-                val errorText = response.bodyAsText()
-                try {
-                    val staleError = json.decodeFromString<StaleTaskDiscussionMessageError>(errorText)
-                    Result.failure(StaleTaskDiscussionMessageException(staleError))
-                } catch (pe: Exception) {
-                    Result.failure(Exception(errorText))
-                }
+                Result.failure(parseConflictOrRaw(response.bodyAsText()))
             } else {
-                val errorText = response.bodyAsText()
-                Result.failure(Exception(errorText))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to update discussion message"))
             }
         } catch (e: Exception) {
-            Log.e("TaskDiscussionMsgRepo", "Error updating discussion message: ${e.message}", e)
-            Result.failure(e)
+            val mapped = mapException(e, "Failed to update discussion message")
+            Log.e("TaskDiscussionMsgRepo", "Error updating discussion message: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -88,20 +101,14 @@ class TaskForRoomDiscussionMessageRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else if (response.status == HttpStatusCode.Conflict) {
-                val errorText = response.bodyAsText()
-                try {
-                    val staleError = json.decodeFromString<StaleTaskDiscussionMessageError>(errorText)
-                    Result.failure(StaleTaskDiscussionMessageException(staleError))
-                } catch (pe: Exception) {
-                    Result.failure(Exception(errorText))
-                }
+                Result.failure(parseConflictOrRaw(response.bodyAsText()))
             } else {
-                val errorText = response.bodyAsText()
-                Result.failure(Exception(errorText))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to delete discussion message"))
             }
         } catch (e: Exception) {
-            Log.e("TaskDiscussionMsgRepo", "Error deleting discussion message: ${e.message}", e)
-            Result.failure(e)
+            val mapped = mapException(e, "Failed to delete discussion message")
+            Log.e("TaskDiscussionMsgRepo", "Error deleting discussion message: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

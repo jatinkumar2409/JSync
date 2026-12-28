@@ -2,8 +2,8 @@ package com.example.jsync.data.sync.impls
 
 import android.util.Log
 import com.example.jsync.core.helpers.GetClient
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.manageToken
-import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.PersonalSyncDataDTO
 import com.example.jsync.data.models.RoomSyncDataDTO
 import com.example.jsync.data.models.UnifiedSyncDataDTO
@@ -37,12 +37,12 @@ class SyncRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<UnifiedSyncDataDTO>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to sync data"))
             }
         } catch (e: Exception) {
-            Log.e("SyncRepoImpl", "Error syncing unified data: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to sync data")
+            Log.e("SyncRepoImpl", "Error syncing unified data: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -60,12 +60,12 @@ class SyncRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<PersonalSyncDataDTO>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to sync personal tasks"))
             }
         } catch (e: Exception) {
-            Log.e("SyncRepoImpl", "Error syncing personal task data: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to sync personal tasks")
+            Log.e("SyncRepoImpl", "Error syncing personal task data: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -83,12 +83,12 @@ class SyncRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<RoomSyncDataDTO>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to sync rooms"))
             }
         } catch (e: Exception) {
-            Log.e("SyncRepoImpl", "Error syncing room data: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to sync rooms")
+            Log.e("SyncRepoImpl", "Error syncing room data: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

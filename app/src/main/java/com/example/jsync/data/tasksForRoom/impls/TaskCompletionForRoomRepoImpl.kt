@@ -2,8 +2,8 @@ package com.example.jsync.data.tasksForRoom.impls
 
 import android.util.Log
 import com.example.jsync.core.helpers.GetClient
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.manageToken
-import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.TaskCompletionForRoomDTO
 import com.example.jsync.domain.tasksForRoom.repos.TaskCompletionForRoomRepository
 import io.ktor.client.call.body
@@ -39,12 +39,12 @@ class TaskCompletionForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to add task completion"))
             }
         } catch (e: Exception) {
-            Log.e("TaskCompForRoomRepo", "Error adding task completion for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to add task completion")
+            Log.e("TaskCompForRoomRepo", "Error adding task completion for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -60,12 +60,12 @@ class TaskCompletionForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to delete task completion"))
             }
         } catch (e: Exception) {
-            Log.e("TaskCompForRoomRepo", "Error deleting task completion for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to delete task completion")
+            Log.e("TaskCompForRoomRepo", "Error deleting task completion for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -82,12 +82,12 @@ class TaskCompletionForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<List<TaskCompletionForRoomDTO>>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to load task completions"))
             }
         } catch (e: Exception) {
-            Log.e("TaskCompForRoomRepo", "Error loading task completions for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to load task completions")
+            Log.e("TaskCompForRoomRepo", "Error loading task completions for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

@@ -2,10 +2,19 @@ package com.example.jsync.presentation
 
 import androidx.navigation3.runtime.NavKey
 import com.example.jsync.core.helpers.AgentSource
+import com.example.jsync.data.models.VerificationTokenPurpose
 import kotlinx.serialization.Serializable
 
 @Serializable
 data object AuthScreen : NavKey
+
+@Serializable
+data object GetEmailForPasswordResetNavKey : NavKey
+
+@Serializable
+data class VerifyTokenAndResetPasswordNavKey(
+    val purpose: VerificationTokenPurpose,
+) : NavKey
 
 @Serializable
 data object HomeScreen : NavKey

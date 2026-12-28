@@ -9,14 +9,12 @@ import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.toTaskCompletion
-import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.TaskCompletionDTO
 import com.example.jsync.data.room.Daos.TaskCompletionDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletion
 import com.example.jsync.domain.tasks.repos.TaskCompletionRepo
 import io.ktor.client.call.body
-import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -38,7 +36,7 @@ class TaskCompletionRepoImpl(
     private val client = GetClient.getClient(connectionTimeout = 30_000L, requestTimeout = 30_000L, socketTimeout = 60_000L)
 
     override suspend fun addTaskCompletionToServer(taskCompletion: TaskCompletionDTO): Result<Boolean> {
-        try {
+        return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.post("/add_task_completion") {
                 header("Authorization", "Bearer $token")
@@ -46,18 +44,17 @@ class TaskCompletionRepoImpl(
                 setBody(taskCompletion)
             }
             if (response.status.isSuccess()) {
-                return Result.success(true)
+                Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                return Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to add task completion"))
             }
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(RetryRequest.toRepoException(e, "Failed to add task completion"))
         }
     }
 
     override suspend fun updateTaskCompletionToServer(taskCompletion: TaskCompletionDTO): Result<Boolean> {
-        try {
+        return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.put("/update_task_completion") {
                 header("Authorization", "Bearer $token")
@@ -65,47 +62,44 @@ class TaskCompletionRepoImpl(
                 contentType(ContentType.Application.Json)
             }
             if (response.status.isSuccess()) {
-                return Result.success(true)
+                Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                return Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to update task completion"))
             }
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(RetryRequest.toRepoException(e, "Failed to update task completion"))
         }
     }
 
     override suspend fun deleteTaskCompletionToServer(id: String): Result<Boolean> {
-        try {
+        return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.delete("/delete_task_completion?id=$id") {
                 header("Authorization", "Bearer $token")
             }
             if (response.status.isSuccess()) {
-                return Result.success(true)
+                Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                return Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to delete task completion"))
             }
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(RetryRequest.toRepoException(e, "Failed to delete task completion"))
         }
     }
 
     override suspend fun loadTasksCompletion(): Result<List<TaskCompletionDTO>> {
-        try {
+        return try {
             val token = manageToken.getAccessToken() ?: ""
             val response = client.get("/load_tasks_completions") {
                 header("Authorization", "Bearer $token")
             }
             if (response.status.isSuccess()) {
-                return Result.success(response.body<List<TaskCompletionDTO>>())
+                Result.success(response.body<List<TaskCompletionDTO>>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                return Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to load task completions"))
             }
         } catch (e: Exception) {
-            return Result.failure(e)
+            Result.failure(RetryRequest.toRepoException(e, "Failed to load task completions"))
         }
     }
 
@@ -115,11 +109,15 @@ class TaskCompletionRepoImpl(
             val startOfDay = timeHelper.getStartOfDay(date)
             val endOfDay = timeHelper.getEndOfDay(date)
             val taskCompletions = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
-                val token = manageToken.getAccessToken() ?: ""
-                val response = client.get("/load_task_completions?start_of_day=$startOfDay&end_of_day=$endOfDay") {
-                    header("Authorization", "Bearer $token")
+                try {
+                    val token = manageToken.getAccessToken() ?: ""
+                    val response = client.get("/load_task_completions?start_of_day=$startOfDay&end_of_day=$endOfDay") {
+                        header("Authorization", "Bearer $token")
+                    }
+                    response.body<List<TaskCompletionDTO>>()
+                } catch (e: Exception) {
+                    throw RetryRequest.toRepoException(e, "Failed to load task completions")
                 }
-                response.body<List<TaskCompletionDTO>>()
             }
             taskCompletions.forEach { taskCompletionDTO ->
                 if (taskCompletionDTO.isDeleted) {
@@ -131,8 +129,9 @@ class TaskCompletionRepoImpl(
                 }
             }
         } catch (e: Exception) {
-            Log.d("tag13", "Error is ${e.message}")
-            onError(e.message.toString())
+            val mapped = RetryRequest.toRepoException(e, "Failed to load task completions")
+            Log.d("tag13", "Error is ${mapped.message}")
+            onError(mapped.message ?: "Failed to load task completions")
         }
     }
 

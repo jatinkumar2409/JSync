@@ -9,6 +9,7 @@ import com.example.jsync.core.helpers.NotificationHelper
 import com.example.jsync.core.helpers.PermissionHelper
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.SyncWorkerForTasks
+import com.example.jsync.core.helpers.TemporaryAuthState
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
@@ -90,5 +91,8 @@ val helperModule = module {
     }
     single {
         AgentContextHolder(get(), get(), get(), get(), get(), get(), get())
+    }
+    single {
+        TemporaryAuthState()
     }
 }

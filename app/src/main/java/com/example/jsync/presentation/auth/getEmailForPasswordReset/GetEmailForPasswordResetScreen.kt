@@ -173,6 +173,16 @@ private fun GetEmailForPasswordResetContent(
                 ),
             )
 
+            if (uiState.submitError != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = uiState.submitError,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(

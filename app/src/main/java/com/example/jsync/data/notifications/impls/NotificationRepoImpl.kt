@@ -9,7 +9,6 @@ import com.example.jsync.domain.notifications.repos.NotificationRepository
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -29,22 +28,26 @@ class NotificationRepoImpl(
     override suspend fun rotateNotificationToken(token: String): Result<Boolean> {
         return try {
             RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
-                val accessToken = manageToken.getAccessToken() ?: ""
-                val response = client.post("/rotate_notification_token") {
-                    header("Authorization", "Bearer $accessToken")
-                    contentType(ContentType.Application.Json)
-                    setBody(RotateNotificationTokenRequest(token = token))
-                }
-                if (response.status.isSuccess()) {
-                    Result.success(true)
-                } else {
-                    val errorText = response.bodyAsText()
-                    Result.failure(Exception("HTTP ${response.status.value}: $errorText"))
+                try {
+                    val accessToken = manageToken.getAccessToken() ?: ""
+                    val response = client.post("/rotate_notification_token") {
+                        header("Authorization", "Bearer $accessToken")
+                        contentType(ContentType.Application.Json)
+                        setBody(RotateNotificationTokenRequest(token = token))
+                    }
+                    if (response.status.isSuccess()) {
+                        Result.success(true)
+                    } else {
+                        Result.failure(RetryRequest.fromErrorResponse(response, "Failed to update notification token"))
+                    }
+                } catch (e: Exception) {
+                    Result.failure(RetryRequest.toRepoException(e, "Failed to update notification token"))
                 }
             }
         } catch (e: Exception) {
-            Log.e("NotificationRepoImpl", "Error rotating notification token: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to update notification token")
+            Log.e("NotificationRepoImpl", "Error rotating notification token: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

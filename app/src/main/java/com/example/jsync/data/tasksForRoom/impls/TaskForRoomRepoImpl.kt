@@ -2,9 +2,9 @@ package com.example.jsync.data.tasksForRoom.impls
 
 import android.util.Log
 import com.example.jsync.core.helpers.GetClient
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.data.models.CreateTaskForRoomDTO
-import com.example.jsync.data.models.ErrorResponse
 import com.example.jsync.data.models.TaskForRoomAssigneeDTO
 import com.example.jsync.data.models.TaskForRoomDTO
 import com.example.jsync.data.models.TaskRoomDTO
@@ -42,12 +42,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to add task"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error adding task for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to add task")
+            Log.e("TaskForRoomRepo", "Error adding task for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -62,12 +62,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to update task"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error updating task for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to update task")
+            Log.e("TaskForRoomRepo", "Error updating task for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -80,12 +80,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to delete task"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error deleting task for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to delete task")
+            Log.e("TaskForRoomRepo", "Error deleting task for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -98,12 +98,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<List<TaskForRoomDTO>>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to fetch room tasks"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error fetching tasks for room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to fetch room tasks")
+            Log.e("TaskForRoomRepo", "Error fetching tasks for room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -120,12 +120,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(response.body<List<TaskForRoomDTO>>())
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to load room tasks"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error loading tasks for room by date: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to load room tasks")
+            Log.e("TaskForRoomRepo", "Error loading tasks for room by date: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -140,12 +140,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to assign user"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error assigning user to task: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to assign user")
+            Log.e("TaskForRoomRepo", "Error assigning user to task: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -162,12 +162,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to remove assignment"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error removing task assignment: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to remove assignment")
+            Log.e("TaskForRoomRepo", "Error removing task assignment: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -182,12 +182,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to update room"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error updating task room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to update room")
+            Log.e("TaskForRoomRepo", "Error updating task room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -200,12 +200,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to remove room"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error removing task room: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to remove room")
+            Log.e("TaskForRoomRepo", "Error removing task room: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -220,12 +220,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to add member"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error adding task room member: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to add member")
+            Log.e("TaskForRoomRepo", "Error adding task room member: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 
@@ -242,12 +242,12 @@ class TaskForRoomRepoImpl(
             if (response.status.isSuccess()) {
                 Result.success(true)
             } else {
-                val errorBody = response.body<ErrorResponse>()
-                Result.failure(Exception(errorBody.detail))
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to remove member"))
             }
         } catch (e: Exception) {
-            Log.e("TaskForRoomRepo", "Error removing task room member: ${e.message}", e)
-            Result.failure(e)
+            val mapped = RetryRequest.toRepoException(e, "Failed to remove member")
+            Log.e("TaskForRoomRepo", "Error removing task room member: ${mapped.message}", mapped)
+            Result.failure(mapped)
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.room.Room
 import com.example.jsync.core.model.MainModel.ModelManager
 import com.example.jsync.core.model.MainModel.ModelManagerImpl
 import com.example.jsync.data.auth.impls.AuthRepoImplementation
+import com.example.jsync.data.auth.impls.EmailVerificationRepoImpl
 import com.example.jsync.data.model.ModelRepoImplementation
 import com.example.jsync.data.room.JSyncDatabase
 import com.example.jsync.data.tasks.impls.AskAiRepoImplementation
@@ -12,6 +13,7 @@ import com.example.jsync.data.tasks.impls.TaskCompletionRepoImpl
 import com.example.jsync.data.tasks.impls.TaskRepoImplementation
 import com.example.jsync.data.websockets.impls.WebsocketsImpl
 import com.example.jsync.domain.auth.repos.AuthRepository
+import com.example.jsync.domain.auth.repos.EmailVerificationRepository
 import com.example.jsync.domain.model.ModelRepository
 import com.example.jsync.domain.tasks.repos.AskAiRepository
 import com.example.jsync.domain.tasks.repos.MainRepository
@@ -23,6 +25,9 @@ import org.koin.dsl.module
 val dataModule = module {
     single<AuthRepository> {
         AuthRepoImplementation(get())
+    }
+    single<EmailVerificationRepository> {
+        EmailVerificationRepoImpl()
     }
     single<TaskRepository>{
         TaskRepoImplementation(get())

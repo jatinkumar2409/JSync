@@ -7,9 +7,14 @@ import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.data.models.AuthTokens
+import com.example.jsync.data.models.EmailVerificationException
+import com.example.jsync.data.models.VerificationSuccessResponse
+import com.example.jsync.data.models.VerificationTokenPurpose
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.JSyncDatabase
+import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.domain.auth.repos.AuthRepository
+import com.example.jsync.domain.auth.repos.EmailVerificationRepository
 import com.example.jsync.domain.websockets.repo.WebSocketsRepo
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -32,6 +37,7 @@ import java.io.IOException
 class AuthUseCasesTest {
 
     private lateinit var authRepo: AuthRepository
+    private lateinit var emailVerificationRepo: EmailVerificationRepository
     private lateinit var manageToken: manageToken
     private lateinit var prefDatastore: prefDatastore
     private lateinit var webSocketsRepo: WebSocketsRepo
@@ -42,6 +48,7 @@ class AuthUseCasesTest {
     @Before
     fun setUp() {
         authRepo = mockk()
+        emailVerificationRepo = mockk()
         manageToken = mockk(relaxed = true)
         prefDatastore = mockk(relaxed = true)
         webSocketsRepo = mockk(relaxed = true)
@@ -108,47 +115,93 @@ class AuthUseCasesTest {
     }
 
     @Test
-    fun signUp_whenRepoSucceeds_savesTokensAndUserIdAndInvokesOnSuccess() = runTest {
+    fun sendVerificationToken_whenEmailValid_callsRepoWithEmailVerificationPurpose() = runTest {
+        coEvery {
+            emailVerificationRepo.sendVerification(VerificationTokenPurpose.EMAIL_VERIFICATION, "alice@b.com")
+        } returns Result.success(VerificationSuccessResponse(success = true))
+
+        val useCase = SendVerificationTokenAndCreateAccountUseCase(
+            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+        )
+        val result = useCase.sendVerificationToken("  alice@b.com  ")
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            emailVerificationRepo.sendVerification(VerificationTokenPurpose.EMAIL_VERIFICATION, "alice@b.com")
+        }
+    }
+
+    @Test
+    fun sendVerificationToken_whenEmailInvalid_failsWithoutCallingRepo() = runTest {
+        val useCase = SendVerificationTokenAndCreateAccountUseCase(
+            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+        )
+        val result = useCase.sendVerificationToken("invalid-email")
+
+        assertTrue(result.isFailure)
+        coVerify(exactly = 0) { emailVerificationRepo.sendVerification(any(), any()) }
+    }
+
+    @Test
+    fun verifyTokenAndCreateAccount_whenRepoSucceeds_savesTokensUserIdAndRoomUserWithoutPassword() = runTest {
         coEvery { FirebaseHelper.loadFcmTokenSync() } returns "fcm-456"
         val tokens = AuthTokens(
             accessToken = "access-new",
             refreshToken = "refresh-new",
             userId = "user-2"
         )
-        coEvery { authRepo.signUp("Alice", "alice@b.com", "pass", "fcm-456") } returns Result.success(tokens)
+        coEvery {
+            emailVerificationRepo.verifyTokenAndSignUp("123456", "Alice", "secret123", "fcm-456")
+        } returns Result.success(tokens)
 
-        val useCase = SignUpUseCase(authRepo, manageToken, prefDatastore)
-        var succeeded = false
-
-        useCase.signUp(
-            name = "Alice",
+        val useCase = SendVerificationTokenAndCreateAccountUseCase(
+            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+        )
+        val result = useCase.verifyTokenAndCreateAccount(
+            token = " 123456 ",
+            name = " Alice ",
             email = "alice@b.com",
-            password = "pass",
-            onSuccess = { succeeded = true },
-            onError = {}
+            password = "secret123"
         )
 
-        assertTrue(succeeded)
+        assertTrue(result.isSuccess)
         verify { manageToken.saveTokens("access-new", "refresh-new") }
         coVerify { prefDatastore.saveUserId("user-2") }
+        coVerify {
+            roomUserDao.upsertUser(
+                match {
+                    it.userId == "user-2" &&
+                        it.name == "Alice" &&
+                        it.email == "alice@b.com" &&
+                        it.password.isEmpty() &&
+                        it.syncState == SYNC_STATE.SYNCED
+                }
+            )
+        }
     }
 
     @Test
-    fun signUp_whenExceptionThrown_invokesOnErrorWithMessage() = runTest {
-        coEvery { FirebaseHelper.loadFcmTokenSync() } throws RuntimeException("Firebase unavailable")
+    fun verifyTokenAndCreateAccount_whenTokenInvalid_returnsFailureWithoutPersistingSessionOrRoomUser() = runTest {
+        coEvery { FirebaseHelper.loadFcmTokenSync() } returns null
+        coEvery {
+            emailVerificationRepo.verifyTokenAndSignUp("000000", "Alice", "secret123", null)
+        } returns Result.failure(EmailVerificationException(400, "Invalid or expired verification token"))
 
-        val useCase = SignUpUseCase(authRepo, manageToken, prefDatastore)
-        var errorMessage: String? = null
-
-        useCase.signUp(
+        val useCase = SendVerificationTokenAndCreateAccountUseCase(
+            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+        )
+        val result = useCase.verifyTokenAndCreateAccount(
+            token = "000000",
             name = "Alice",
             email = "alice@b.com",
-            password = "pass",
-            onSuccess = {},
-            onError = { errorMessage = it }
+            password = "secret123"
         )
 
-        assertEquals("Firebase unavailable", errorMessage)
+        assertTrue(result.isFailure)
+        assertEquals("Invalid or expired verification token", result.exceptionOrNull()?.message)
+        verify(exactly = 0) { manageToken.saveTokens(any(), any()) }
+        coVerify(exactly = 0) { prefDatastore.saveUserId(any()) }
+        coVerify(exactly = 0) { roomUserDao.upsertUser(any()) }
     }
 
     @Test
@@ -279,5 +332,56 @@ class AuthUseCasesTest {
 
         assertTrue(result.isFailure)
         coVerify(exactly = 0) { roomUserDao.updateUserName(any(), any()) }
+    }
+
+    @Test
+    fun getVerificationToken_whenEmailValid_callsRepoWithPurpose() = runTest {
+        coEvery {
+            emailVerificationRepo.sendVerification(VerificationTokenPurpose.PASSWORD_RESET, "alice@b.com")
+        } returns Result.success(VerificationSuccessResponse(success = true))
+
+        val useCase = GetVerificationTokenUseCase(emailVerificationRepo)
+        val result = useCase.execute("  alice@b.com  ", VerificationTokenPurpose.PASSWORD_RESET)
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            emailVerificationRepo.sendVerification(VerificationTokenPurpose.PASSWORD_RESET, "alice@b.com")
+        }
+    }
+
+    @Test
+    fun getVerificationToken_whenEmailInvalid_failsWithoutCallingRepo() = runTest {
+        val useCase = GetVerificationTokenUseCase(emailVerificationRepo)
+        val result = useCase.execute("bad-email", VerificationTokenPurpose.EMAIL_VERIFICATION)
+
+        assertTrue(result.isFailure)
+        coVerify(exactly = 0) { emailVerificationRepo.sendVerification(any(), any()) }
+    }
+
+    @Test
+    fun verifyTokenAndChangePassword_whenValid_callsRepoWithTrimmedToken() = runTest {
+        coEvery {
+            emailVerificationRepo.verifyTokenAndResetPassword("123456", "newSecret1")
+        } returns Result.success(VerificationSuccessResponse(success = true))
+
+        val useCase = VerifyTokenAndChangePasswordUseCase(emailVerificationRepo)
+        val result = useCase.execute(" 123456 ", "newSecret1")
+
+        assertTrue(result.isSuccess)
+        coVerify {
+            emailVerificationRepo.verifyTokenAndResetPassword("123456", "newSecret1")
+        }
+    }
+
+    @Test
+    fun verifyTokenAndChangePassword_whenTokenBlankOrPasswordShort_failsWithoutCallingRepo() = runTest {
+        val useCase = VerifyTokenAndChangePasswordUseCase(emailVerificationRepo)
+
+        val blankTokenResult = useCase.execute("   ", "newSecret1")
+        val shortPassResult = useCase.execute("123456", "123")
+
+        assertTrue(blankTokenResult.isFailure)
+        assertTrue(shortPassResult.isFailure)
+        coVerify(exactly = 0) { emailVerificationRepo.verifyTokenAndResetPassword(any(), any()) }
     }
 }

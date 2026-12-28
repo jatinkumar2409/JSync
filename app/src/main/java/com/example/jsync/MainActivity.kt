@@ -2,6 +2,7 @@ package com.example.jsync
 
 import android.os.Bundle
 import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -27,10 +28,12 @@ import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.domain.model.ModelRepository
 import com.example.jsync.domain.sync.usecases.SyncDataUseCase
+import com.example.jsync.data.models.VerificationTokenPurpose
 import com.example.jsync.presentation.AboutScreen
 import com.example.jsync.presentation.AddOrEditTaskNavKey
 import com.example.jsync.presentation.AgentConversationScreen
 import com.example.jsync.presentation.AuthScreen
+import com.example.jsync.presentation.GetEmailForPasswordResetNavKey
 import com.example.jsync.presentation.HomeScreen
 import com.example.jsync.presentation.ModelDownloaderScreen
 import com.example.jsync.presentation.NewRoomScreen
@@ -38,8 +41,11 @@ import com.example.jsync.presentation.RoomInfoNavKey
 import com.example.jsync.presentation.RoomTasksNavKey
 import com.example.jsync.presentation.SettingsScreen
 import com.example.jsync.presentation.TaskDetailsNavKey
+import com.example.jsync.presentation.VerifyTokenAndResetPasswordNavKey
+import com.example.jsync.presentation.auth.getEmailForPasswordReset.GetEmailForPasswordResetScreen
 import com.example.jsync.presentation.auth.mainAuth.AuthScreen
 import com.example.jsync.presentation.auth.mainAuth.AuthScreenViewModel
+import com.example.jsync.presentation.auth.verify.VerifyTokenAndResetPasswordScreen
 import com.example.jsync.presentation.home.HomeScreen
 import com.example.jsync.presentation.home.HomeViewModel
 import com.example.jsync.presentation.model.ModelDownloaderScreen
@@ -107,9 +113,69 @@ class MainActivity : ComponentActivity(){
                     entryProvider = entryProvider {
                             entry<AuthScreen> {
                                 val viewModel = koinViewModel<AuthScreenViewModel>()
-                               AuthScreen(viewModel){
-                                    mainBackStack.add(HomeScreen)
-                                }
+                                AuthScreen(
+                                    viewModel = viewModel,
+                                    navigateToVerifyEmail = {
+                                        mainBackStack.add(
+                                            VerifyTokenAndResetPasswordNavKey(
+                                                purpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
+                                            ),
+                                        )
+                                    },
+                                    navigateToForgotPassword = {
+                                        mainBackStack.add(GetEmailForPasswordResetNavKey)
+                                    },
+                                    navigateToHome = {
+                                        mainBackStack.clear()
+                                        mainBackStack.add(HomeScreen)
+                                    },
+                                )
+                            }
+                            entry<GetEmailForPasswordResetNavKey> {
+                                GetEmailForPasswordResetScreen(
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onTokenSent = {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "Verification code sent to your email",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        mainBackStack.add(
+                                            VerifyTokenAndResetPasswordNavKey(
+                                                purpose = VerificationTokenPurpose.PASSWORD_RESET,
+                                            ),
+                                        )
+                                    },
+                                )
+                            }
+                            entry<VerifyTokenAndResetPasswordNavKey> { key ->
+                                VerifyTokenAndResetPasswordScreen(
+                                    purpose = key.purpose,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onVerified = {
+                                        if (key.purpose == VerificationTokenPurpose.EMAIL_VERIFICATION) {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Account Created Successfully",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            mainBackStack.clear()
+                                            mainBackStack.add(HomeScreen)
+                                        } else {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Password reset successfully. Please sign in.",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            mainBackStack.clear()
+                                            mainBackStack.add(AuthScreen)
+                                        }
+                                    },
+                                )
                             }
                             entry<HomeScreen> {
                                 val modelRepo = koinInject<ModelRepository>()

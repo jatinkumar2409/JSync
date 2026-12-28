@@ -30,7 +30,12 @@ import com.example.jsync.ui.theme.blue80
 
 
 @Composable
-fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
+fun AuthScreen(
+    viewModel: AuthScreenViewModel,
+    navigateToVerifyEmail: () -> Unit,
+    navigateToForgotPassword: () -> Unit,
+    navigateToHome: () -> Unit,
+) {
     val networkStatus by viewModel.networkStatus.collectAsStateWithLifecycle()
     var signUpState by rememberSaveable { mutableStateOf(true) }
     var name by remember { mutableStateOf("") }
@@ -175,10 +180,17 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
             onClick = {
                 var isValid = true
 
-                if (signUpState && name.trim().isEmpty()) {
-                    nameInputColor = Color.Red
-                    nameInputInfo = "Name can't be empty"
-                    isValid = false
+                if (signUpState) {
+                    val trimmedName = name.trim()
+                    if (trimmedName.isEmpty()) {
+                        nameInputColor = Color.Red
+                        nameInputInfo = "Name can't be empty"
+                        isValid = false
+                    } else if (trimmedName.length < 2) {
+                        nameInputColor = Color.Red
+                        nameInputInfo = "Name must be at least 2 characters"
+                        isValid = false
+                    }
                 }
 
                 if (email.trim().isEmpty()) {
@@ -207,16 +219,16 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
                         enabled = false
                         if (signUpState) {
                             viewModel.signUp(name, email, password, {
-                                Log.i("AuthScreen", "Account Created Successfully")
+                                Log.i("AuthScreen", "Verification token sent to email")
                                 Toast.makeText(
                                     context,
-                                    "Account Created Successfully",
+                                    "Verification code sent to your email",
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 enabled = true
-                                navigateToHome()
+                                navigateToVerifyEmail()
                             }) {
-                                Log.e("AuthScreen", "SignUp error: $it")
+                                Log.e("AuthScreen", "SignUp verification error: $it")
                                 Toast.makeText(context, "Error:$it", Toast.LENGTH_SHORT).show()
                                 enabled = true
                             }
@@ -274,6 +286,18 @@ fun AuthScreen(viewModel : AuthScreenViewModel , navigateToHome : () -> Unit) {
                 text = if (signUpState) "Log In" else "Sign Up",
                 color = blue40
             )
+        }
+
+        AnimatedVisibility(visible = !signUpState) {
+            TextButton(
+                onClick = navigateToForgotPassword,
+                enabled = enabled,
+            ) {
+                Text(
+                    text = "Forgot Password?",
+                    color = blue40,
+                )
+            }
         }
     }
 }
