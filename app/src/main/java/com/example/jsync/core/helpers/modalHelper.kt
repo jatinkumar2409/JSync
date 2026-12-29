@@ -364,12 +364,13 @@ fun buildTaskForRoom(
     hasDone: Boolean = false,
     tags: String = "",
     belongsToDate: Long = System.currentTimeMillis(),
+    expiryTime: Long? = null,
     version: Long = 1L
 ): com.example.jsync.data.room.entities.TaskForRoom {
     val taskId = id.ifBlank { java.util.UUID.randomUUID().toString() }
     val now = System.currentTimeMillis()
     val finalBelongsDate = if (now >= timeHelper.getEndOfDay(belongsToDate)) now else belongsToDate
-    val expiry = if (type == 0) timeHelper.getEndOfDay(now) else null
+    val expiry = if (type == 0) expiryTime else null
 
     return com.example.jsync.data.room.entities.TaskForRoom(
         id = taskId,

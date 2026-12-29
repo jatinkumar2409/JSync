@@ -11,7 +11,6 @@ interface TaskForRoomRepository {
     suspend fun updateTaskForRoom(taskForRoomDTO: TaskForRoomDTO): Result<Boolean>
     suspend fun deleteTaskForRoom(roomId: String, taskForRoomId: String, version: Long): Result<Boolean>
     suspend fun getTasksForRoom(roomId: String): Result<List<TaskForRoomDTO>>
-    suspend fun loadTasksForRoomByDate(roomId: String, startOfDay: Long, endOfDay: Long): Result<List<TaskForRoomDTO>>
 
     suspend fun assignUserToTask(assignmentDTO: TaskForRoomAssigneeDTO): Result<Boolean>
     suspend fun removeTaskAssignment(roomId: String, taskForRoomId: String, assigneeId: String): Result<Boolean>

@@ -124,16 +124,13 @@ class PersonalCompletionAndWsUseCasesTest {
     }
 
     @Test
-    fun loadTaskCompletionsServer_delegatesExecuteOfDateAndExecuteAllToRepo() = runTest {
+    fun loadTaskCompletionsServer_delegatesExecuteAllToRepo() = runTest {
         val dtos = listOf(TaskCompletionDTO("c1", "t1", 1000L))
-        coEvery { taskCompletionRepo.loadTaskCompletionOfDateFromServer(any(), any(), any()) } returns Unit
         coEvery { taskCompletionRepo.loadTasksCompletion() } returns Result.success(dtos)
 
         val useCase = LoadTaskCompletionsServerUseCase(taskCompletionRepo)
-        useCase.executeOfDate(1000L, setOf("t2")) {}
         val allResult = useCase.executeAll()
 
-        coVerify { taskCompletionRepo.loadTaskCompletionOfDateFromServer(setOf("t2"), 1000L, any()) }
         assertEquals(dtos, allResult.getOrNull())
     }
 

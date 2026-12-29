@@ -45,6 +45,7 @@ data class AddOrEditTaskUiState(
     val priority: Int = 1,
     val taskType: Int = 1,
     val dueAt: Long? = null,
+    val expiryTime: Long? = null,
     val tags: List<String> = emptyList(),
     val availableTags: List<String> = listOf("Meeting", "Home", "General", "Urgent"),
     val roomMembers: List<AssigneeMemberUiModel> = emptyList(),
@@ -105,7 +106,16 @@ class AddOrEditTaskViewModel(
                     initialAssignedIds = existingAssignees.map { it.assigneeId }.toSet()
                 }
 
-                val initialTags = existingTask?.tags?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+                val roomTasks = taskForRoomDao.getTasksForRoom(roomId).first()
+                val initialTags = existingTask?.tags
+                    ?.split(",")
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotBlank() }
+                    ?: emptyList()
+                val roomCustomTags = roomTasks
+                    .flatMap { it.tags.split(",") }
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
 
                 val memberUiModels = membersList.map { member ->
                     AssigneeMemberUiModel(
@@ -126,7 +136,9 @@ class AddOrEditTaskViewModel(
                         priority = existingTask?.priority ?: 1,
                         taskType = existingTask?.type ?: 1,
                         dueAt = existingTask?.dueAt,
+                        expiryTime = existingTask?.expiryTime,
                         tags = initialTags,
+                        availableTags = (state.availableTags + roomCustomTags + initialTags).distinct(),
                         canAddTask = canAdd,
                         canAssignTask = canAssign,
                         initialAssignedMemberIds = initialAssignedIds,
@@ -159,6 +171,10 @@ class AddOrEditTaskViewModel(
 
     fun updateDueAt(dueAt: Long?) {
         _uiState.update { it.copy(dueAt = dueAt) }
+    }
+
+    fun updateExpiryTime(expiryTime: Long?) {
+        _uiState.update { it.copy(expiryTime = expiryTime, error = null) }
     }
 
     fun toggleTag(tag: String) {
@@ -212,6 +228,10 @@ class AddOrEditTaskViewModel(
             _uiState.update { it.copy(error = "Task Name cannot be empty") }
             return
         }
+        if (currentState.taskType == 0 && currentState.expiryTime == null) {
+            _uiState.update { it.copy(error = "Please select an expiry date and time for expirable tasks") }
+            return
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -229,6 +249,7 @@ class AddOrEditTaskViewModel(
                     hasDone = currentState.existingTask?.hasDone ?: false,
                     tags = currentState.tags.joinToString(","),
                     belongsToDate = belongsToDate,
+                    expiryTime = if (currentState.taskType == 0) currentState.expiryTime else null,
                     version = currentState.existingTask?.version ?: 1L
                 )
 

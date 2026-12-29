@@ -46,7 +46,9 @@ interface TaskDao {
   ) OR (
     type = 0 AND belongsToDate BETWEEN :startOfDay AND :endOfDay AND :currentTime < expiryTime
   ) OR (
-      type = 2 AND belongsToDate <= :endOfDay 
+      type = 2 AND belongsToDate <= :endOfDay
+  ) OR (
+      type = 3 AND belongsToDate <= :endOfDay
   )
  )
     """)

@@ -22,8 +22,24 @@ interface TaskForRoomDao {
     @Query("SELECT * FROM taskForRooms WHERE taskRoomId = :taskRoomId AND isDeleted = 0 ORDER BY priority DESC")
     fun getTasksForRoom(taskRoomId: String): Flow<List<TaskForRoom>>
 
-    @Query("SELECT * FROM taskForRooms WHERE taskRoomId = :taskRoomId AND isDeleted = 0 AND belongsToDate BETWEEN :startOfDay AND :endOfDay ORDER BY priority DESC")
-    fun getTasksForRoomByDate(taskRoomId: String, startOfDay: Long, endOfDay: Long): Flow<List<TaskForRoom>>
+    @Query("""
+        SELECT * FROM taskForRooms
+        WHERE taskRoomId = :taskRoomId
+          AND isDeleted = 0
+          AND (
+              (type = 1 AND belongsToDate BETWEEN :startOfDay AND :endOfDay)
+              OR (type = 0 AND belongsToDate BETWEEN :startOfDay AND :endOfDay AND expiryTime IS NOT NULL AND :currentTime < expiryTime)
+              OR (type = 2 AND belongsToDate <= :endOfDay)
+              OR (type = 3 AND belongsToDate <= :endOfDay)
+          )
+        ORDER BY priority DESC
+    """)
+    fun getTasksForRoomByDate(
+        taskRoomId: String,
+        startOfDay: Long,
+        endOfDay: Long,
+        currentTime: Long = System.currentTimeMillis()
+    ): Flow<List<TaskForRoom>>
 
     @Query("SELECT * FROM taskForRooms WHERE syncState != 'SYNCED'")
     suspend fun getPendingTasksForRoom(): List<TaskForRoom>

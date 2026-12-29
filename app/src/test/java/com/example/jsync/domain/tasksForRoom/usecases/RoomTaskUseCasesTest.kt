@@ -430,7 +430,7 @@ class RoomTaskUseCasesTest {
         val end = timeHelper.getEndOfDay(date)
         val t1 = sampleRoomTask("rt1")
         val t2 = sampleRoomTask("rt2")
-        every { taskForRoomDao.getTasksForRoomByDate("room1", start, end) } returns flowOf(listOf(t1, t2))
+        every { taskForRoomDao.getTasksForRoomByDate("room1", start, end, any()) } returns flowOf(listOf(t1, t2))
         every { discussionMessageDao.getUnreadMessageCountsByTask() } returns flowOf(
             listOf(TaskUnreadCount("rt1", 3))
         )
@@ -441,19 +441,6 @@ class RoomTaskUseCasesTest {
         assertEquals(2, result.size)
         assertEquals(3, result.first { it.task.id == "rt1" }.unreadMessagesCount)
         assertEquals(0, result.first { it.task.id == "rt2" }.unreadMessagesCount)
-    }
-
-    @Test
-    fun loadTasksForRoomByDateServer_upsertsActiveWithHasReadFalseAndDeletesDeletedTasks() = runTest {
-        val activeDto = TaskForRoomDTO(id = "rt1", taskRoomId = "room1", taskName = "Active", creatorId = "user1", type = 1, priority = 1, isDeleted = false)
-        val deletedDto = TaskForRoomDTO(id = "rt2", taskRoomId = "room1", taskName = "Deleted", creatorId = "user1", type = 1, priority = 1, isDeleted = true)
-        coEvery { taskForRoomRepo.loadTasksForRoomByDate("room1", 0L, 100L) } returns Result.success(listOf(activeDto, deletedDto))
-
-        val useCase = LoadTasksForRoomByDateServerUseCase(taskForRoomRepo, taskForRoomDao, tokenAuthenticator)
-        useCase.execute("room1", 0L, 100L)
-
-        coVerify { taskForRoomDao.upsertTaskForRoom(match { it.id == "rt1" && !it.hasRead && it.syncState == SYNC_STATE.SYNCED }) }
-        coVerify { taskForRoomDao.deleteTaskForRoomById("rt2") }
     }
 
     @Test

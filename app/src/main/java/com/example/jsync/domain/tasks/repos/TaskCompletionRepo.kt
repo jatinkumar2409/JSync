@@ -9,7 +9,6 @@ interface TaskCompletionRepo {
     suspend fun updateTaskCompletionToServer(taskCompletion: TaskCompletionDTO): Result<Boolean>
     suspend fun deleteTaskCompletionToServer(id: String): Result<Boolean>
     suspend fun loadTasksCompletion(): Result<List<TaskCompletionDTO>>
-    suspend fun loadTaskCompletionOfDateFromServer(toBeDeleted: Set<String>, date: Long, onError: (String) -> Unit)
     suspend fun getTaskCompletionsOfDate(date: Long, userId: String): Flow<List<TaskCompletion>>
     suspend fun getAllTaskCompletions(): Flow<List<TaskCompletion>>
     suspend fun upsertSyncedTaskCompletion(taskCompletion: TaskCompletion)

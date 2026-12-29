@@ -107,28 +107,6 @@ class TaskForRoomRepoImpl(
         }
     }
 
-    override suspend fun loadTasksForRoomByDate(
-        roomId: String,
-        startOfDay: Long,
-        endOfDay: Long
-    ): Result<List<TaskForRoomDTO>> {
-        return try {
-            val token = manageToken.getAccessToken() ?: ""
-            val response = client.get("/load_tasks_for_room_by_date?room_id=$roomId&start_of_day=$startOfDay&end_of_day=$endOfDay") {
-                header("Authorization", "Bearer $token")
-            }
-            if (response.status.isSuccess()) {
-                Result.success(response.body<List<TaskForRoomDTO>>())
-            } else {
-                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to load room tasks"))
-            }
-        } catch (e: Exception) {
-            val mapped = RetryRequest.toRepoException(e, "Failed to load room tasks")
-            Log.e("TaskForRoomRepo", "Error loading tasks for room by date: ${mapped.message}", mapped)
-            Result.failure(mapped)
-        }
-    }
-
     override suspend fun assignUserToTask(assignmentDTO: TaskForRoomAssigneeDTO): Result<Boolean> {
         return try {
             val token = manageToken.getAccessToken() ?: ""

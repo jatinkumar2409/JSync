@@ -160,7 +160,7 @@ class TaskForRoomTools(
         @ToolParam(description = "Title or name of the task.") taskName: String,
         @ToolParam(description = "Optional detailed context or description of the task.") context: String = "",
         @ToolParam(description = "Due date timestamp in milliseconds. Pass null if no due date.") dueAt: Double? = null,
-        @ToolParam(description = "Task type: 0 = Expirable, 1 = Default, 2 = Recurring.") type: Int = 1,
+        @ToolParam(description = "Task type: 0 = Expirable, 1 = Daily, 2 = Recurring, 3 = Long Running.") type: Int = 1,
         @ToolParam(description = "Priority level: 0 = Low, 1 = Medium, 2 = High.") priority: Int = 1,
         @ToolParam(description = "Whether the task is completed/done.") hasDone: Boolean = false,
         @ToolParam(description = "Comma-separated tags associated with the task.") tags: String = "",

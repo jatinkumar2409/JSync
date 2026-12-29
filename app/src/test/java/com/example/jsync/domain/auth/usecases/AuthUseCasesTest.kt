@@ -8,6 +8,7 @@ import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.EmailVerificationException
+import com.example.jsync.data.models.UnifiedSyncDataDTO
 import com.example.jsync.data.models.VerificationSuccessResponse
 import com.example.jsync.data.models.VerificationTokenPurpose
 import com.example.jsync.data.room.Daos.RoomUserDao
@@ -15,6 +16,8 @@ import com.example.jsync.data.room.JSyncDatabase
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.domain.auth.repos.AuthRepository
 import com.example.jsync.domain.auth.repos.EmailVerificationRepository
+import com.example.jsync.domain.sync.usecases.SyncPersonalTasksUseCase
+import com.example.jsync.domain.sync.usecases.SyncRoomsUseCase
 import com.example.jsync.domain.websockets.repo.WebSocketsRepo
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -44,6 +47,8 @@ class AuthUseCasesTest {
     private lateinit var database: JSyncDatabase
     private lateinit var roomUserDao: RoomUserDao
     private lateinit var tokenAuthenticator: TokenAuthenticator
+    private lateinit var syncPersonalTasksUseCase: SyncPersonalTasksUseCase
+    private lateinit var syncRoomsUseCase: SyncRoomsUseCase
 
     @Before
     fun setUp() {
@@ -55,6 +60,8 @@ class AuthUseCasesTest {
         database = mockk(relaxed = true)
         roomUserDao = mockk(relaxed = true)
         tokenAuthenticator = mockk(relaxed = true)
+        syncPersonalTasksUseCase = mockk(relaxed = true)
+        syncRoomsUseCase = mockk(relaxed = true)
         mockkObject(FirebaseHelper)
         mockkObject(RetryRequest)
         mockkObject(BitmapHelper)
@@ -77,7 +84,7 @@ class AuthUseCasesTest {
         )
         coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123") } returns Result.success(tokens)
 
-        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore)
+        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
         var succeeded = false
         var errorMessage: String? = null
 
@@ -92,6 +99,38 @@ class AuthUseCasesTest {
         assertEquals(null, errorMessage)
         verify { manageToken.saveTokens("access-abc", "refresh-xyz") }
         coVerify { prefDatastore.saveUserId("user-1") }
+        coVerify(exactly = 0) { syncPersonalTasksUseCase.applyPersonalData(any()) }
+        coVerify(exactly = 0) { syncRoomsUseCase.applyRoomData(any()) }
+    }
+
+    @Test
+    fun signIn_whenRepoReturnsSyncData_appliesPersonalAndRoomDataAndSavesSeq() = runTest {
+        coEvery { FirebaseHelper.loadFcmTokenSync() } returns "fcm-123"
+        val syncData = UnifiedSyncDataDTO(maxSeq = 42L)
+        val tokens = AuthTokens(
+            accessToken = "access-abc",
+            refreshToken = "refresh-xyz",
+            userId = "user-1",
+            syncData = syncData
+        )
+        coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123") } returns Result.success(tokens)
+
+        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
+        var succeeded = false
+
+        useCase.signIn(
+            email = "a@b.com",
+            password = "secret",
+            onSuccess = { succeeded = true },
+            onError = {}
+        )
+
+        assertTrue(succeeded)
+        verify { manageToken.saveTokens("access-abc", "refresh-xyz") }
+        coVerify { prefDatastore.saveUserId("user-1") }
+        coVerify { syncPersonalTasksUseCase.applyPersonalData(syncData.personalData) }
+        coVerify { syncRoomsUseCase.applyRoomData(syncData.roomData) }
+        coVerify { prefDatastore.saveSeq(42L) }
     }
 
     @Test
@@ -99,7 +138,7 @@ class AuthUseCasesTest {
         coEvery { FirebaseHelper.loadFcmTokenSync() } returns null
         coEvery { authRepo.signIn("a@b.com", "secret", "") } returns Result.failure(Exception("Invalid credentials"))
 
-        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore)
+        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
         var errorMessage: String? = null
 
         useCase.signIn(
@@ -112,6 +151,8 @@ class AuthUseCasesTest {
         coVerify { authRepo.signIn("a@b.com", "secret", "") }
         assertEquals("Invalid credentials", errorMessage)
         verify(exactly = 0) { manageToken.saveTokens(any(), any()) }
+        coVerify(exactly = 0) { syncPersonalTasksUseCase.applyPersonalData(any()) }
+        coVerify(exactly = 0) { syncRoomsUseCase.applyRoomData(any()) }
     }
 
     @Test

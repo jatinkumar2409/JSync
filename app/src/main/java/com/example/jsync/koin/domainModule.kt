@@ -24,7 +24,7 @@ import org.koin.dsl.module
 
 val domainModule = module {
     single {
-        SignInUseCase(get(), get(), get())
+        SignInUseCase(get(), get(), get(), get(), get())
     }
     single {
         SendVerificationTokenAndCreateAccountUseCase(get(), get(), get(), get())
@@ -160,12 +160,6 @@ val domainModule = module {
     }
     single {
         com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomUseCase(get())
-    }
-    single {
-        com.example.jsync.domain.tasksForRoom.usecases.LoadTasksForRoomByDateServerUseCase(get(), get(), get())
-    }
-    single {
-        com.example.jsync.domain.tasksForRoom.usecases.LoadTaskCompletionsForRoomServerUseCase(get(), get(), get())
     }
     single {
         com.example.jsync.domain.sync.usecases.SyncPersonalTasksUseCase(get(), get(), get(), get(), get())

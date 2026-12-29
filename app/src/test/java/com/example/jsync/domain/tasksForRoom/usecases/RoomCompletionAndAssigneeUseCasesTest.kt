@@ -157,19 +157,6 @@ class RoomCompletionAndAssigneeUseCasesTest {
     }
 
     @Test
-    fun loadTaskCompletionsForRoomServer_upsertsActiveAndDeletesDeletedCompletions() = runTest {
-        val active = TaskCompletionForRoomDTO(taskForRoomId = "rt1", completionDate = 1000L, completedBy = "u1", version = 1L, isDeleted = false)
-        val deleted = TaskCompletionForRoomDTO(taskForRoomId = "rt2", completionDate = 1000L, completedBy = "u1", version = 2L, isDeleted = true)
-        coEvery { completionRepo.loadTaskCompletionsForRoom("room1", 0L, 100L) } returns Result.success(listOf(active, deleted))
-
-        val useCase = LoadTaskCompletionsForRoomServerUseCase(completionRepo, completionDao, tokenAuthenticator)
-        useCase.execute("room1", 0L, 100L)
-
-        coVerify { completionDao.upsertTaskCompletionForRoom(match { it.taskForRoomId == "rt1" && it.syncState == SYNC_STATE.SYNCED }) }
-        coVerify { completionDao.deleteTaskCompletionForRoomById("rt2") }
-    }
-
-    @Test
     fun assignUserToTask_savesLocallyEnqueuesSyncAndMarksSyncedOnHttpSuccess() = runTest {
         coEvery { roomRepo.assignUserToTask(any()) } returns Result.success(true)
         val assignee = TaskAssigneeForRoom(taskRoomId = "room1", taskForRoomId = "rt1", assigneeId = "u2", assignedBy = "u1", version = 0L)

@@ -27,6 +27,7 @@ import com.example.jsync.data.models.TaskDTO
 import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -73,13 +74,15 @@ fun AddTaskModal(
     var prioritySelection by remember { mutableIntStateOf(task_.priority) }
     var taskTypeSelection by remember { mutableIntStateOf(task_.type) }
     var dueTime by remember { mutableStateOf<Long?>(task_.dueAt) }
+    var expiryTime by remember { mutableStateOf<Long?>(task_.expiryTime) }
 
     val priorities = listOf("Low", "Medium", "High")
-    val taskTypes = listOf("Temporary", "Default", "Recurring")
+    val taskTypes = listOf("Expirable", "Daily", "Recurring", "Long Running")
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var timeDialog by remember { mutableStateOf(false) }
+    var expiryDialog by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -108,6 +111,17 @@ fun AddTaskModal(
                 dueTime = it
                 timeDialog = false
             }
+        }
+
+        if (expiryDialog) {
+            ExpiryDateTimePickerDialog(
+                initialTimestamp = expiryTime,
+                onDismiss = { expiryDialog = false },
+                onDateTimeSelected = {
+                    expiryTime = it
+                    expiryDialog = false
+                }
+            )
         }
 
         Column(
@@ -318,6 +332,44 @@ fun AddTaskModal(
                 }
             }
 
+            if (taskTypeSelection == 0) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Expiry Date & Time *",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = if (expiryTime != null) {
+                                "${timeHelper.formatDate(expiryTime!!)} • ${timeHelper.formatTime(expiryTime!!)}"
+                            } else {
+                                "Required — please pick expiry date & time"
+                            },
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.85f)
+                        )
+                    }
+
+                    Button(
+                        onClick = { expiryDialog = true },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = blue40
+                        )
+                    ) {
+                        Text(if (expiryTime == null) "Pick" else "Change")
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(28.dp))
 
             Row(
@@ -332,6 +384,10 @@ fun AddTaskModal(
                             Toast.makeText(context, "Task Name is empty", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
+                        if (taskTypeSelection == 0 && expiryTime == null) {
+                            Toast.makeText(context, "Please select expiry date and time", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
                         val task = TaskDTO(
                             id = if(task_.id.trim().isEmpty())  UUID.randomUUID().toString() else task_.id ,
                             taskName = taskName,
@@ -340,7 +396,7 @@ fun AddTaskModal(
                             priority = prioritySelection,
                             hasDone = task_.hasDone,
                             tags = tags.joinToString(",") ,
-                            expiryTime = if (taskTypeSelection == 0) timeHelper.getEndOfDay(System.currentTimeMillis()) else null,
+                            expiryTime = if (taskTypeSelection == 0) expiryTime else null,
                             belongsToDate = if(System.currentTimeMillis() >= timeHelper.getEndOfDay(date)) System.currentTimeMillis() else date
                         )
                       onAddTask(task)
@@ -422,8 +478,9 @@ fun AddTagDialog(
 
                     TextButton(
                         onClick = {
-                            if (tagName.trim().isNotEmpty() && tagName !in tagsList) {
-                                onAddTag(tagName)
+                            val trimmed = tagName.trim()
+                            if (trimmed.isNotEmpty() && tagsList.none { it.equals(trimmed, ignoreCase = true) }) {
+                                onAddTag(trimmed)
                             }
                             onDismiss()
                         }
@@ -438,14 +495,77 @@ fun AddTagDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun ExpiryDateTimePickerDialog(
+    initialTimestamp: Long? = null,
+    onDismiss: () -> Unit = {},
+    onDateTimeSelected: (timestamp: Long) -> Unit = {}
+) {
+    val zoneId = ZoneId.systemDefault()
+    val initialDateTime = remember(initialTimestamp) {
+        if (initialTimestamp != null) {
+            Instant.ofEpochMilli(initialTimestamp).atZone(zoneId).toLocalDateTime()
+        } else {
+            LocalDateTime.of(LocalDate.now(), LocalTime.of(23, 59))
+        }
+    }
+    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
+    val datePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = initialDateTime
+            .toLocalDate()
+            .atStartOfDay(ZoneId.of("UTC"))
+            .toInstant()
+            .toEpochMilli()
+    )
+
+    if (selectedDate == null) {
+        DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis ?: return@TextButton
+                        selectedDate = Instant.ofEpochMilli(millis)
+                            .atZone(ZoneId.of("UTC"))
+                            .toLocalDate()
+                    }
+                ) {
+                    Text("Next")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    } else {
+        TimePickerComp(
+            title = "Expiry Time",
+            initialHour = initialDateTime.hour,
+            initialMinute = initialDateTime.minute,
+            selectedDate = selectedDate!!,
+            onDismiss = onDismiss,
+            onTimeSelected = onDateTimeSelected
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun TimePickerComp(
+    title: String = "Due Time",
+    initialHour: Int = LocalTime.now().hour,
+    initialMinute: Int = LocalTime.now().minute,
+    selectedDate: LocalDate = LocalDate.now(),
     onDismiss: () -> Unit = {},
     onTimeSelected: (timestamp: Long) -> Unit = {}
 ) {
 
     val timePickerState = rememberTimePickerState(
-        initialHour = LocalTime.now().hour,
-        initialMinute = LocalTime.now().minute,
+        initialHour = initialHour,
+        initialMinute = initialMinute,
         is24Hour = true
     )
 
@@ -466,7 +586,7 @@ fun TimePickerComp(
             ) {
 
                 Text(
-                    text = "Due Time",
+                    text = title,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = blue40
@@ -484,9 +604,7 @@ fun TimePickerComp(
                         val minute = timePickerState.minute
 
                         val selectedTime = LocalTime.of(hour, minute)
-                        val today = LocalDate.now()
-
-                        val localDateTime = LocalDateTime.of(today, selectedTime)
+                        val localDateTime = LocalDateTime.of(selectedDate, selectedTime)
 
                         val timestamp = localDateTime
                             .atZone(ZoneId.systemDefault())

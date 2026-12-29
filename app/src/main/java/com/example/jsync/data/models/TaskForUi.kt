@@ -14,5 +14,7 @@ data class TaskForUi(
     val hasDone: Boolean,
     val tags: String,
     val syncState: SYNC_STATE = SYNC_STATE.SYNCED,
-    val unreadDiscussionCount: Int = 0
+    val unreadDiscussionCount: Int = 0,
+    val isCreatedByMe: Boolean = true,
+    val isAssignedToMe: Boolean = false
 )

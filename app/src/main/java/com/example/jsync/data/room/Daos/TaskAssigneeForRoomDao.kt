@@ -30,6 +30,9 @@ interface TaskAssigneeForRoomDao {
     @Query("UPDATE taskForRoomAssignees SET syncState = 'SYNCED' WHERE taskRoomId = :taskRoomId AND taskForRoomId = :taskForRoomId AND assigneeId = :assigneeId AND version = :expectedVersion")
     suspend fun markSyncedIfUnchanged(taskRoomId: String, taskForRoomId: String, assigneeId: String, expectedVersion: Long)
 
+    @Query("SELECT taskForRoomId FROM taskForRoomAssignees WHERE taskRoomId = :taskRoomId AND assigneeId = :userId AND syncState != 'TO_BE_DELETED'")
+    fun getAssignedTaskIdsForUserInRoom(taskRoomId: String, userId: String): Flow<List<String>>
+
     @Query("DELETE FROM taskForRoomAssignees WHERE taskRoomId = :taskRoomId AND taskForRoomId = :taskForRoomId AND assigneeId = :assigneeId")
     suspend fun deleteAssigneeByIds(taskRoomId: String, taskForRoomId: String, assigneeId: String)
 }

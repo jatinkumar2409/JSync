@@ -10,6 +10,7 @@ import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.toTaskForUi
 import com.example.jsync.data.models.TaskForUi
+import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionForRoomDao
 import com.example.jsync.data.room.Daos.TaskForRoomDao
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -54,6 +56,7 @@ class RoomTasksViewModel(
     private val retryTaskCompletionForRoomUseCase: RetryTaskCompletionForRoomUseCase,
     private val taskForRoomDao: TaskForRoomDao,
     private val taskCompletionForRoomDao: TaskCompletionForRoomDao,
+    private val taskAssigneeForRoomDao: TaskAssigneeForRoomDao,
     private val networkObserver: NetworkObserver,
     private val webSocketsRepo: WebSocketsRepo,
     private val prefDatastore: prefDatastore,
@@ -72,7 +75,7 @@ class RoomTasksViewModel(
     private val _networkStatus = MutableStateFlow(false)
     val networkStatus = _networkStatus.asStateFlow()
 
-    val tags = mutableStateListOf("Undone", "Meeting", "General")
+    val tags = mutableStateListOf("Undone", "Assigned to Me", "Meeting", "General")
     val selectedTags = mutableStateListOf<String>()
 
     private val _errorFlow = MutableSharedFlow<String>()
@@ -114,10 +117,26 @@ class RoomTasksViewModel(
         emptyList()
     )
 
+    private val assignedToMeTaskIds: StateFlow<Set<String>> = combine(
+        _currentRoomId,
+        prefDatastore.userId
+    ) { roomId, userId ->
+        roomId to (userId ?: "")
+    }.flatMapLatest { (roomId, userId) ->
+        if (roomId.isBlank() || userId.isBlank()) flowOf(emptySet())
+        else taskAssigneeForRoomDao.getAssignedTaskIdsForUserInRoom(roomId, userId).map { it.toSet() }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000L),
+        emptySet()
+    )
+
     val tasksOfDate: StateFlow<List<TaskForUi>> = combine(
         rawTasksForSelectedDay,
-        completionsForSelectedDay
-    ) { taskItems, completions ->
+        completionsForSelectedDay,
+        prefDatastore.userId,
+        assignedToMeTaskIds
+    ) { taskItems, completions, currentUserId, assignedIds ->
         taskItems.map { item ->
             val task = item.task
             val isRecurring = task.type == 2
@@ -146,7 +165,9 @@ class RoomTasksViewModel(
 
             task.toTaskForUi(syncState = computedSyncState).copy(
                 hasDone = isDone,
-                unreadDiscussionCount = item.unreadMessagesCount
+                unreadDiscussionCount = item.unreadMessagesCount,
+                isCreatedByMe = !currentUserId.isNullOrBlank() && task.creatorId == currentUserId,
+                isAssignedToMe = task.id in assignedIds
             )
         }
     }.stateIn(

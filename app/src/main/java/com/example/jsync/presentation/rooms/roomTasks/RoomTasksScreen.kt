@@ -143,7 +143,11 @@ fun RoomTasksScreen(
                 result = result.filter { !it.hasDone }
             }
 
-            val actualTags = selTags - "Undone"
+            if ("Assigned to Me" in selTags) {
+                result = result.filter { it.isAssignedToMe }
+            }
+
+            val actualTags = selTags - setOf("Undone", "Assigned to Me")
             if (actualTags.isNotEmpty()) {
                 result = result.filter { task ->
                     task.tags.split(",")

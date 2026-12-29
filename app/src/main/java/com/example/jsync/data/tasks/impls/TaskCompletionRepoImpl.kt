@@ -8,7 +8,6 @@ import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
-import com.example.jsync.core.helpers.toTaskCompletion
 import com.example.jsync.data.models.TaskCompletionDTO
 import com.example.jsync.data.room.Daos.TaskCompletionDao
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -100,38 +99,6 @@ class TaskCompletionRepoImpl(
             }
         } catch (e: Exception) {
             Result.failure(RetryRequest.toRepoException(e, "Failed to load task completions"))
-        }
-    }
-
-    override suspend fun loadTaskCompletionOfDateFromServer(toBeDeleted: Set<String>, date: Long, onError: (String) -> Unit) {
-        try {
-            Log.d("tag1", "load tasks completions is being called")
-            val startOfDay = timeHelper.getStartOfDay(date)
-            val endOfDay = timeHelper.getEndOfDay(date)
-            val taskCompletions = RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
-                try {
-                    val token = manageToken.getAccessToken() ?: ""
-                    val response = client.get("/load_task_completions?start_of_day=$startOfDay&end_of_day=$endOfDay") {
-                        header("Authorization", "Bearer $token")
-                    }
-                    response.body<List<TaskCompletionDTO>>()
-                } catch (e: Exception) {
-                    throw RetryRequest.toRepoException(e, "Failed to load task completions")
-                }
-            }
-            taskCompletions.forEach { taskCompletionDTO ->
-                if (taskCompletionDTO.isDeleted) {
-                    taskCompletionDao.deleteTaskCompletion(taskCompletionDTO.toTaskCompletion())
-                } else {
-                    if (taskCompletionDTO.id !in toBeDeleted) {
-                        taskCompletionDao.upsertTaskCompletion(taskCompletionDTO.toTaskCompletion())
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            val mapped = RetryRequest.toRepoException(e, "Failed to load task completions")
-            Log.d("tag13", "Error is ${mapped.message}")
-            onError(mapped.message ?: "Failed to load task completions")
         }
     }
 

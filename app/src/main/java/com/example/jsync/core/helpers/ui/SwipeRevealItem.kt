@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -285,13 +287,16 @@ fun TaskItem(
                             0 -> blue20
                             1 -> blue40
                             2 -> blue80
+                            3 -> Color(0xFF5C6BC0)
                             else -> Color.Transparent
                         }
                     )
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -310,6 +315,8 @@ fun TaskItem(
                             modifier = Modifier.fillMaxWidth(0.6f),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                             color = if (isSystemInDarkTheme()) Color.White else Color.Black
                         )
                     }
@@ -318,22 +325,25 @@ fun TaskItem(
                     ) {
                         Text(
                             text = if (task.dueAt == null) "" else timeHelper.formatTime(task.dueAt),
-                            color = if (isSystemInDarkTheme()) Color.White else Color.Black
+                            color = if (isSystemInDarkTheme()) Color.White else Color.Black,
+                            modifier = Modifier.padding(end = if (!task.isCreatedByMe) 12.dp else 0.dp)
                         )
-                        IconButton(onClick = {
-                            if (task.syncState != SYNC_STATE.SYNCED && task.syncState != SYNC_STATE.SYNCING) {
-                                onSyncClicked()
+                        if (task.isCreatedByMe) {
+                            IconButton(onClick = {
+                                if (task.syncState != SYNC_STATE.SYNCED && task.syncState != SYNC_STATE.SYNCING) {
+                                    onSyncClicked()
+                                }
+                            }) {
+                                Icon(
+                                    modifier = Modifier.rotate(rotation),
+                                    imageVector = when (task.syncState) {
+                                        SYNC_STATE.SYNCED -> Icons.Default.Done
+                                        SYNC_STATE.FAILED_DELETE -> Icons.Default.Warning
+                                        else -> Icons.Default.Autorenew
+                                    },
+                                    contentDescription = "sync"
+                                )
                             }
-                        }) {
-                            Icon(
-                                modifier = Modifier.rotate(rotation),
-                                imageVector = when (task.syncState) {
-                                    SYNC_STATE.SYNCED -> Icons.Default.Done
-                                    SYNC_STATE.FAILED_DELETE -> Icons.Default.Warning
-                                    else -> Icons.Default.Autorenew
-                                },
-                                contentDescription = "sync"
-                            )
                         }
                         if (task.unreadDiscussionCount > 0) {
                             UnreadUpdatesDot(

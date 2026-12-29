@@ -91,7 +91,7 @@ class AgentContextHolder(
 
             Today's date is $formattedDate.
             - Start of day (12 AM) timestamp in milliseconds: $todayStartMs. Use this as belongsToDate for today's tasks.
-            - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for temporary or expirable tasks expiring today.
+            - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for expirable tasks expiring today.
             When a user asks to add, create, update, load, list, or delete personal tasks, use these exact timestamps for date and expiry parameters in tool calls.
 
             STRICT TOOL CALLING & RESPONSE RULES:
@@ -120,7 +120,7 @@ class AgentContextHolder(
             )
 
             Field values:
-            type: 0 -> Expirable, 1 -> Default, 2 -> Recurring
+            type: 0 -> Expirable, 1 -> Daily, 2 -> Recurring, 3 -> Long Running
             priority: 0 -> Low, 1 -> Medium, 2 -> High
             syncState: TO_BE_CREATED, TO_BE_UPDATED, TO_BE_DELETED, SYNCED, UNSYNCED, SYNCING, FAILED
         """.trimIndent()
@@ -223,7 +223,7 @@ class AgentContextHolder(
             )
 
             Field values:
-            type: 0 -> Expirable, 1 -> Default, 2 -> Recurring
+            type: 0 -> Expirable, 1 -> Daily, 2 -> Recurring, 3 -> Long Running
             priority: 0 -> Low, 1 -> Medium, 2 -> High
             syncState: TO_BE_CREATED, TO_BE_UPDATED, TO_BE_DELETED, SYNCED, UNSYNCED, SYNCING, FAILED
         """.trimIndent()
