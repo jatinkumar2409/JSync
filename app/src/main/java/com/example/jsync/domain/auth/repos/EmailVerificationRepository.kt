@@ -15,6 +15,7 @@ interface EmailVerificationRepository {
         name: String,
         password: String,
         fcmToken: String? = null,
+        deviceId: String,
     ): Result<AuthTokens>
 
     suspend fun verifyTokenAndResetPassword(

@@ -3,6 +3,7 @@ package com.example.jsync.core.model.MainModel
 import android.content.Context
 import android.util.Log
 import com.example.jsync.core.helpers.AgentContextHolder
+import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.data.models.ModelState
 import com.google.ai.edge.litertlm.Backend
@@ -118,6 +119,7 @@ class ModelManagerImpl(
             Result.success(Unit)
         } catch (e: Throwable) {
             Log.e(TAG, "Model initialization FAILED with ${e.javaClass.name}: ${e.message}", e)
+            FirebaseHelper.recordNonFatal(e, "Model initialization failed")
             _modelState.value = ModelState.Error(
                 message = e.localizedMessage ?: "Model initialization failed (${e.javaClass.simpleName})",
                 cause = e

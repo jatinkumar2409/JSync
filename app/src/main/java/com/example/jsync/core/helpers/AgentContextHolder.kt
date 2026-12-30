@@ -82,7 +82,6 @@ class AgentContextHolder(
 
     private fun buildPersonalTasksSystemPrompt(): String {
         val todayStartMs = timeHelper.getStartOfDay(System.currentTimeMillis())
-        val todayEndMs = timeHelper.getEndOfDay(System.currentTimeMillis())
         val formattedDate = timeHelper.formatDate(todayStartMs)
 
         return """
@@ -91,8 +90,7 @@ class AgentContextHolder(
 
             Today's date is $formattedDate.
             - Start of day (12 AM) timestamp in milliseconds: $todayStartMs. Use this as belongsToDate for today's tasks.
-            - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for expirable tasks expiring today.
-            When a user asks to add, create, update, load, list, or delete personal tasks, use these exact timestamps for date and expiry parameters in tool calls.
+            When a user asks to add, create, update, load, list, or delete personal tasks, use this exact timestamp for date parameters in tool calls.
 
             STRICT TOOL CALLING & RESPONSE RULES:
             1. You can ONLY manage personal tasks. If the user asks to create a room, join a room, leave/update/delete a room, list rooms, or manage any room or room-related task, DENY the request politely WITHOUT calling any tool.
@@ -115,12 +113,11 @@ class AgentContextHolder(
                 val version: Long = 1L,
                 val updatedAt: Long,
                 val belongsToDate: Long = System.currentTimeMillis(),
-                val expiryTime: Long? = null,
                 val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED
             )
 
             Field values:
-            type: 0 -> Expirable, 1 -> Daily, 2 -> Recurring, 3 -> Long Running
+            type: 1 -> Daily, 2 -> Recurring, 3 -> Long Running
             priority: 0 -> Low, 1 -> Medium, 2 -> High
             syncState: TO_BE_CREATED, TO_BE_UPDATED, TO_BE_DELETED, SYNCED, UNSYNCED, SYNCING, FAILED
         """.trimIndent()
@@ -128,7 +125,6 @@ class AgentContextHolder(
 
     private suspend fun buildRoomTasksSystemPrompt(roomId: String): String {
         val todayStartMs = timeHelper.getStartOfDay(System.currentTimeMillis())
-        val todayEndMs = timeHelper.getEndOfDay(System.currentTimeMillis())
         val formattedDate = timeHelper.formatDate(todayStartMs)
 
         val room = taskRoomDao.getTaskRoomById(roomId)
@@ -190,7 +186,6 @@ class AgentContextHolder(
 
             Today's date is $formattedDate.
             - Start of day (12 AM) timestamp in milliseconds: $todayStartMs. Use this as belongsToDate for today's tasks.
-            - End of day (11:59 PM) timestamp in milliseconds: $todayEndMs. Use this as expiryTime for expirable tasks expiring today.
 
             STRICT DENIAL, SCOPE & TOOL CALLING RULES:
             1. If the user asks to create a room, join a room, leave a room, rename/update/delete a room, change room settings, list rooms, view/add/remove room members, or perform ANY room-level operation (or anything involving a different room), IMMEDIATELY DENY the request politely WITHOUT calling ANY existing tool. Never substitute createTaskForRoom or any other tool for a room-level request.
@@ -215,7 +210,6 @@ class AgentContextHolder(
                 val tags: String = "",
                 val updatedAt: Long = 0L,
                 val belongsToDate: Long = 0L,
-                val expiryTime: Long? = null,
                 val version: Long = 1L,
                 val isDeleted: Boolean = false,
                 val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED,
@@ -223,7 +217,7 @@ class AgentContextHolder(
             )
 
             Field values:
-            type: 0 -> Expirable, 1 -> Daily, 2 -> Recurring, 3 -> Long Running
+            type: 1 -> Daily, 2 -> Recurring, 3 -> Long Running
             priority: 0 -> Low, 1 -> Medium, 2 -> High
             syncState: TO_BE_CREATED, TO_BE_UPDATED, TO_BE_DELETED, SYNCED, UNSYNCED, SYNCING, FAILED
         """.trimIndent()

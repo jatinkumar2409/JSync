@@ -1,23 +1,24 @@
 package com.example.jsync.domain.tasks.usecases
 
 import android.util.Log
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
+import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.toTaskDto
-import com.example.jsync.data.models.WebsocketMessage
 import com.example.jsync.data.room.Daos.TaskDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskEntity
-import com.example.jsync.data.websockets.impls.WebsocketState
-import com.example.jsync.domain.websockets.repo.WebSocketsRepo
+import com.example.jsync.domain.tasks.repos.TaskRepository
 import kotlinx.coroutines.flow.first
 
 class UpdateTaskUseCase(
     private val taskDao: TaskDao,
     private val syncSchedular: SyncSchedular,
-    private val webSocketsRepo: WebSocketsRepo,
-    private val prefDatastore: prefDatastore
+    private val taskRepository: TaskRepository,
+    private val prefDatastore: prefDatastore,
+    private val tokenAuthenticator: TokenAuthenticator
 ) {
     suspend fun execute(task: TaskEntity): TaskEntity {
         val userId = prefDatastore.userId.first() ?: ""
@@ -41,19 +42,35 @@ class UpdateTaskUseCase(
             syncState = newState,
             updatedAt = System.currentTimeMillis()
         )
+        Log.i("UpdateTaskUseCase", "1. Updating Task in Room DB: id=${newTask.id}, state=$newState, version=$nextVersion")
         taskDao.upsertTask(newTask)
 
-        if (webSocketsRepo.websocketState.first() == WebsocketState.CONNECTED) {
-            try {
-                webSocketsRepo.sendTask(
-                    com.example.jsync.data.models.UpdateTaskMessage(task = newTask.toTaskDto())
-                )
-            } catch (e: Exception) {
-                Log.w("UpdateTaskUseCase", "WebSocket updateTask failed: ${e.message}")
+        Log.d("UpdateTaskUseCase", "2. Enqueueing WorkManager sync for task ${newTask.id}")
+        syncSchedular.enqueueSync()
+
+        // 3. Immediately attempt HTTP request with exponential backoff (2 retries)
+        try {
+            Log.d("UpdateTaskUseCase", "3. Attempting immediate HTTP update for task ${newTask.id}")
+            val dto = newTask.toTaskDto()
+            val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
+                if (newState == SYNC_STATE.TO_BE_CREATED) {
+                    taskRepository.addTask(dto)
+                } else {
+                    taskRepository.updateTask(dto)
+                }
             }
+            if (result.isSuccess) {
+                taskDao.markSyncedIfUnchanged(
+                    id = newTask.id,
+                    userId = newTask.userId,
+                    expectedVersion = newTask.version
+                )
+                Log.d("UpdateTaskUseCase", "Immediate HTTP update succeeded; marked task ${newTask.id} as SYNCED")
+            }
+        } catch (e: Exception) {
+            Log.w("UpdateTaskUseCase", "Immediate HTTP update failed (WorkManager will retry): ${e.message}")
         }
 
-        syncSchedular.enqueueSync()
         return newTask
     }
 }

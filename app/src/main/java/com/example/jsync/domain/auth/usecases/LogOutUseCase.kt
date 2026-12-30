@@ -1,6 +1,7 @@
 package com.example.jsync.domain.auth.usecases
 
 import android.util.Log
+import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.data.room.JSyncDatabase
@@ -24,6 +25,7 @@ class LogOutUseCase(
 
             Log.d("LogOutUseCase", "Clearing tokens from manageToken...")
             manageToken.clearToken()
+            FirebaseHelper.clearUserId()
 
             Log.d("LogOutUseCase", "Clearing all Room Database tables...")
             withContext(Dispatchers.IO) {

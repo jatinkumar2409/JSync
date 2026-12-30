@@ -12,6 +12,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class NotificationRepoImpl(
@@ -25,7 +26,11 @@ class NotificationRepoImpl(
         socketTimeout = 30_000L
     )
 
-    override suspend fun rotateNotificationToken(token: String): Result<Boolean> {
+    override suspend fun rotateNotificationToken(token: String, deviceId: String): Result<Boolean> {
+        val normalizedDeviceId = deviceId.trim()
+        if (normalizedDeviceId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Device ID cannot be empty."))
+        }
         return try {
             RetryRequest.callWithRetry(authenticator = tokenAuthenticator) {
                 try {
@@ -33,7 +38,7 @@ class NotificationRepoImpl(
                     val response = client.post("/rotate_notification_token") {
                         header("Authorization", "Bearer $accessToken")
                         contentType(ContentType.Application.Json)
-                        setBody(RotateNotificationTokenRequest(token = token))
+                        setBody(RotateNotificationTokenRequest(token = token, deviceId = normalizedDeviceId))
                     }
                     if (response.status.isSuccess()) {
                         Result.success(true)
@@ -54,5 +59,7 @@ class NotificationRepoImpl(
 
 @Serializable
 private data class RotateNotificationTokenRequest(
-    val token: String
+    val token: String,
+    @SerialName("device_id")
+    val deviceId: String
 )

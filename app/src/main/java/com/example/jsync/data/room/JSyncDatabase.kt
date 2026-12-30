@@ -38,7 +38,7 @@ import com.example.jsync.data.room.entities.TaskRoomSettings
         TaskRoomSettings::class,
         TaskForRoomDiscussionMessage::class,
     ],
-    version = 16,
+    version = 18,
 )
 @TypeConverters(SyncConverters::class)
 abstract class JSyncDatabase : RoomDatabase() {

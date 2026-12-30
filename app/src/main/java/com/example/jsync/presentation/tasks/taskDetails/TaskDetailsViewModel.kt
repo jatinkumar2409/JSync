@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jsync.core.helpers.ActiveRoomTracker
 import com.example.jsync.core.helpers.prefDatastore
+import com.example.jsync.core.helpers.toTaskForUi
+import com.example.jsync.data.models.TaskForUi
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
 import com.example.jsync.data.room.Daos.TaskCompletionDao
@@ -44,20 +46,18 @@ data class AssignedUserUiModel(
 
 data class TaskDetailsUiState(
     val isLoading: Boolean = true,
-    val taskId: String = "",
+    val task: TaskForUi = TaskForUi(
+        id = "",
+        taskName = "",
+        type = 1,
+        priority = 1,
+        hasDone = false,
+        tags = ""
+    ),
     val roomId: String? = null,
     val roomTitle: String? = null,
     val isRoomTask: Boolean = false,
-    val taskName: String = "",
-    val contextText: String = "",
-    val dueAt: Long? = null,
     val belongsToDate: Long = 0L,
-    val expiryTime: Long? = null,
-    val priority: Int = 1,
-    val taskType: Int = 1,
-    val tagsList: List<String> = emptyList(),
-    val hasDone: Boolean = false,
-    val syncState: SYNC_STATE = SYNC_STATE.SYNCED,
     val updatedAt: Long = 0L,
     val creatorName: String = "",
     val assignedUsers: List<AssignedUserUiModel> = emptyList(),
@@ -94,7 +94,13 @@ class TaskDetailsViewModel(
     fun loadTaskDetails(taskId: String, roomId: String? = null) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                _uiState.update { it.copy(isLoading = true, taskId = taskId, roomId = roomId) }
+                _uiState.update {
+                    it.copy(
+                        isLoading = true,
+                        task = it.task.copy(id = taskId),
+                        roomId = roomId
+                    )
+                }
 
                 if (!roomId.isNullOrBlank()) {
                     activeRoomTracker.setCurrentTaskForRoomId(taskId)
@@ -120,6 +126,17 @@ class TaskDetailsViewModel(
                     }
 
                     val creatorUser = roomUserDao.getUsersByIdsList(listOf(roomTask?.creatorId ?: "")).firstOrNull()
+                    val uiTask = roomTask?.toTaskForUi()?.copy(
+                        taskName = roomTask.taskName.ifBlank { "Untitled Room Task" },
+                        hasDone = isDone
+                    ) ?: TaskForUi(
+                        id = taskId,
+                        taskName = "Untitled Room Task",
+                        type = 1,
+                        priority = 1,
+                        hasDone = isDone,
+                        tags = ""
+                    )
 
                     _uiState.update { state ->
                         state.copy(
@@ -127,16 +144,8 @@ class TaskDetailsViewModel(
                             isRoomTask = true,
                             roomTitle = roomInfo?.title,
                             rawRoomTask = roomTask,
-                            taskName = roomTask?.taskName ?: "Untitled Room Task",
-                            contextText = roomTask?.context ?: "",
-                            dueAt = roomTask?.dueAt,
+                            task = uiTask,
                             belongsToDate = roomTask?.belongsToDate ?: System.currentTimeMillis(),
-                            expiryTime = roomTask?.expiryTime,
-                            priority = roomTask?.priority ?: 1,
-                            taskType = roomTask?.type ?: 1,
-                            tagsList = roomTask?.tags?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList(),
-                            hasDone = isDone,
-                            syncState = roomTask?.syncState ?: SYNC_STATE.SYNCED,
                             updatedAt = roomTask?.updatedAt ?: 0L,
                             creatorName = creatorUser?.name ?: roomTask?.creatorId ?: "",
                             assignedUsers = assignedUiModels
@@ -152,22 +161,25 @@ class TaskDetailsViewModel(
                         userId = userId
                     ).first()
                     val isDone = completions.any { it.taskId == taskId }
+                    val uiTask = personalTask?.toTaskForUi()?.copy(
+                        taskName = personalTask.taskName.ifBlank { "Untitled Task" },
+                        hasDone = isDone
+                    ) ?: TaskForUi(
+                        id = taskId,
+                        taskName = "Untitled Task",
+                        type = 1,
+                        priority = 1,
+                        hasDone = isDone,
+                        tags = ""
+                    )
 
                     _uiState.update { state ->
                         state.copy(
                             isLoading = false,
                             isRoomTask = false,
                             rawPersonalTask = personalTask,
-                            taskName = personalTask?.taskName ?: "Untitled Task",
-                            contextText = "",
-                            dueAt = personalTask?.dueAt,
+                            task = uiTask,
                             belongsToDate = personalTask?.belongsToDate ?: System.currentTimeMillis(),
-                            expiryTime = personalTask?.expiryTime,
-                            priority = personalTask?.priority ?: 1,
-                            taskType = personalTask?.type ?: 1,
-                            tagsList = personalTask?.tags?.split(",")?.map { it.trim() }?.filter { it.isNotBlank() } ?: emptyList(),
-                            hasDone = isDone,
-                            syncState = personalTask?.syncState ?: SYNC_STATE.SYNCED,
                             updatedAt = personalTask?.updatedAt ?: 0L
                         )
                     }
@@ -181,11 +193,12 @@ class TaskDetailsViewModel(
 
     fun toggleCompletion() {
         val currentState = _uiState.value
+        val wasDone = currentState.task.hasDone
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 if (currentState.isRoomTask && currentState.rawRoomTask != null) {
                     val task = currentState.rawRoomTask
-                    if (currentState.hasDone) {
+                    if (wasDone) {
                         val completion = taskCompletionForRoomDao.getTaskCompletionForRoomById(task.id)
                         if (completion != null) {
                             deleteTaskCompletionForRoomUseCase.execute(completion)
@@ -199,10 +212,10 @@ class TaskDetailsViewModel(
                         )
                         addTaskCompletionForRoomUseCase.execute(completion)
                     }
-                    _uiState.update { it.copy(hasDone = !it.hasDone) }
+                    _uiState.update { it.copy(task = it.task.copy(hasDone = !wasDone)) }
                 } else if (currentState.rawPersonalTask != null) {
                     val task = currentState.rawPersonalTask
-                    if (currentState.hasDone) {
+                    if (wasDone) {
                         val completion = taskCompletionDao.getTaskCompletionById(task.id)
                         if (completion != null) {
                             taskCompletionRepo.deleteTaskCompletion(completion)
@@ -215,7 +228,7 @@ class TaskDetailsViewModel(
                         )
                         taskCompletionRepo.addTaskCompletion(completion)
                     }
-                    _uiState.update { it.copy(hasDone = !it.hasDone) }
+                    _uiState.update { it.copy(task = it.task.copy(hasDone = !wasDone)) }
                 }
             } catch (e: Exception) {
                 Log.e("TaskDetailsVM", "Error toggling completion: ${e.message}", e)

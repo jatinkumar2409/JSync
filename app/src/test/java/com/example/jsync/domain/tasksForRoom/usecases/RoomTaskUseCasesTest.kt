@@ -430,7 +430,7 @@ class RoomTaskUseCasesTest {
         val end = timeHelper.getEndOfDay(date)
         val t1 = sampleRoomTask("rt1")
         val t2 = sampleRoomTask("rt2")
-        every { taskForRoomDao.getTasksForRoomByDate("room1", start, end, any()) } returns flowOf(listOf(t1, t2))
+        every { taskForRoomDao.getTasksForRoomByDate("room1", start, end) } returns flowOf(listOf(t1, t2))
         every { discussionMessageDao.getUnreadMessageCountsByTask() } returns flowOf(
             listOf(TaskUnreadCount("rt1", 3))
         )

@@ -16,5 +16,6 @@ data class TaskForUi(
     val syncState: SYNC_STATE = SYNC_STATE.SYNCED,
     val unreadDiscussionCount: Int = 0,
     val isCreatedByMe: Boolean = true,
-    val isAssignedToMe: Boolean = false
+    val isAssignedToMe: Boolean = false,
+    val color: Int = 0
 )

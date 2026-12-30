@@ -51,7 +51,8 @@ class NotificationHelper(
 
         val rawTitle = data["title"]?.takeIf { it.isNotBlank() }
             ?: fallbackTitle?.takeIf { it.isNotBlank() }
-        val body = data["body"]?.takeIf { it.isNotBlank() }
+        val body = data["description"]?.takeIf { it.isNotBlank() }
+            ?: data["body"]?.takeIf { it.isNotBlank() }
             ?: data["message"]?.takeIf { it.isNotBlank() }
             ?: fallbackBody?.takeIf { it.isNotBlank() }
             ?: ""

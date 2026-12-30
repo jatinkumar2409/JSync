@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.devtools.ksp)
     id("com.google.gms.google-services")
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 android {
@@ -28,6 +29,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            extensions.configure(com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension::class.java) {
+                nativeSymbolUploadEnabled = true
+            }
         }
     }
     compileOptions {
@@ -101,6 +105,8 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
+    implementation(libs.firebase.crashlytics.ndk)
     implementation(libs.kizitonwose.calendar.compose)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

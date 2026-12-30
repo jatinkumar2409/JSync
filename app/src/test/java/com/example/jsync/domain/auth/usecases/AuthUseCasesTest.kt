@@ -1,6 +1,8 @@
 package com.example.jsync.domain.auth.usecases
 
+import android.content.Context
 import com.example.jsync.core.helpers.BitmapHelper
+import com.example.jsync.core.helpers.DeviceIdHelper
 import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.TokenAuthenticator
@@ -49,6 +51,7 @@ class AuthUseCasesTest {
     private lateinit var tokenAuthenticator: TokenAuthenticator
     private lateinit var syncPersonalTasksUseCase: SyncPersonalTasksUseCase
     private lateinit var syncRoomsUseCase: SyncRoomsUseCase
+    private lateinit var context: Context
 
     @Before
     fun setUp() {
@@ -62,9 +65,12 @@ class AuthUseCasesTest {
         tokenAuthenticator = mockk(relaxed = true)
         syncPersonalTasksUseCase = mockk(relaxed = true)
         syncRoomsUseCase = mockk(relaxed = true)
+        context = mockk(relaxed = true)
         mockkObject(FirebaseHelper)
         mockkObject(RetryRequest)
         mockkObject(BitmapHelper)
+        mockkObject(DeviceIdHelper)
+        every { DeviceIdHelper.getDeviceId(context) } returns "device-123"
     }
 
     @After
@@ -72,6 +78,7 @@ class AuthUseCasesTest {
         unmockkObject(FirebaseHelper)
         unmockkObject(RetryRequest)
         unmockkObject(BitmapHelper)
+        unmockkObject(DeviceIdHelper)
     }
 
     @Test
@@ -82,9 +89,9 @@ class AuthUseCasesTest {
             refreshToken = "refresh-xyz",
             userId = "user-1"
         )
-        coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123") } returns Result.success(tokens)
+        coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123", "device-123") } returns Result.success(tokens)
 
-        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
+        val useCase = SignInUseCase(context, authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
         var succeeded = false
         var errorMessage: String? = null
 
@@ -113,9 +120,9 @@ class AuthUseCasesTest {
             userId = "user-1",
             syncData = syncData
         )
-        coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123") } returns Result.success(tokens)
+        coEvery { authRepo.signIn("a@b.com", "secret", "fcm-123", "device-123") } returns Result.success(tokens)
 
-        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
+        val useCase = SignInUseCase(context, authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
         var succeeded = false
 
         useCase.signIn(
@@ -136,9 +143,9 @@ class AuthUseCasesTest {
     @Test
     fun signIn_whenFcmTokenIsNull_fallsBackToEmptyTokenAndPassesToRepo() = runTest {
         coEvery { FirebaseHelper.loadFcmTokenSync() } returns null
-        coEvery { authRepo.signIn("a@b.com", "secret", "") } returns Result.failure(Exception("Invalid credentials"))
+        coEvery { authRepo.signIn("a@b.com", "secret", "", "device-123") } returns Result.failure(Exception("Invalid credentials"))
 
-        val useCase = SignInUseCase(authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
+        val useCase = SignInUseCase(context, authRepo, manageToken, prefDatastore, syncPersonalTasksUseCase, syncRoomsUseCase)
         var errorMessage: String? = null
 
         useCase.signIn(
@@ -148,7 +155,7 @@ class AuthUseCasesTest {
             onError = { errorMessage = it }
         )
 
-        coVerify { authRepo.signIn("a@b.com", "secret", "") }
+        coVerify { authRepo.signIn("a@b.com", "secret", "", "device-123") }
         assertEquals("Invalid credentials", errorMessage)
         verify(exactly = 0) { manageToken.saveTokens(any(), any()) }
         coVerify(exactly = 0) { syncPersonalTasksUseCase.applyPersonalData(any()) }
@@ -162,7 +169,7 @@ class AuthUseCasesTest {
         } returns Result.success(VerificationSuccessResponse(success = true))
 
         val useCase = SendVerificationTokenAndCreateAccountUseCase(
-            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+            context, emailVerificationRepo, manageToken, prefDatastore, roomUserDao
         )
         val result = useCase.sendVerificationToken("  alice@b.com  ")
 
@@ -175,7 +182,7 @@ class AuthUseCasesTest {
     @Test
     fun sendVerificationToken_whenEmailInvalid_failsWithoutCallingRepo() = runTest {
         val useCase = SendVerificationTokenAndCreateAccountUseCase(
-            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+            context, emailVerificationRepo, manageToken, prefDatastore, roomUserDao
         )
         val result = useCase.sendVerificationToken("invalid-email")
 
@@ -192,11 +199,11 @@ class AuthUseCasesTest {
             userId = "user-2"
         )
         coEvery {
-            emailVerificationRepo.verifyTokenAndSignUp("123456", "Alice", "secret123", "fcm-456")
+            emailVerificationRepo.verifyTokenAndSignUp("123456", "Alice", "secret123", "fcm-456", "device-123")
         } returns Result.success(tokens)
 
         val useCase = SendVerificationTokenAndCreateAccountUseCase(
-            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+            context, emailVerificationRepo, manageToken, prefDatastore, roomUserDao
         )
         val result = useCase.verifyTokenAndCreateAccount(
             token = " 123456 ",
@@ -225,11 +232,11 @@ class AuthUseCasesTest {
     fun verifyTokenAndCreateAccount_whenTokenInvalid_returnsFailureWithoutPersistingSessionOrRoomUser() = runTest {
         coEvery { FirebaseHelper.loadFcmTokenSync() } returns null
         coEvery {
-            emailVerificationRepo.verifyTokenAndSignUp("000000", "Alice", "secret123", null)
+            emailVerificationRepo.verifyTokenAndSignUp("000000", "Alice", "secret123", null, "device-123")
         } returns Result.failure(EmailVerificationException(400, "Invalid or expired verification token"))
 
         val useCase = SendVerificationTokenAndCreateAccountUseCase(
-            emailVerificationRepo, manageToken, prefDatastore, roomUserDao
+            context, emailVerificationRepo, manageToken, prefDatastore, roomUserDao
         )
         val result = useCase.verifyTokenAndCreateAccount(
             token = "000000",

@@ -17,6 +17,8 @@ data class VerifyTokenAndSignUpRequest(
     val password: String,
     @SerialName("fcm_token")
     val fcmToken: String? = null,
+    @SerialName("device_id")
+    val deviceId: String,
 )
 
 @Serializable

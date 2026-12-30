@@ -44,8 +44,6 @@ interface TaskDao {
   (
     type = 1 AND belongsToDate BETWEEN :startOfDay AND :endOfDay
   ) OR (
-    type = 0 AND belongsToDate BETWEEN :startOfDay AND :endOfDay AND :currentTime < expiryTime
-  ) OR (
       type = 2 AND belongsToDate <= :endOfDay
   ) OR (
       type = 3 AND belongsToDate <= :endOfDay
@@ -55,7 +53,6 @@ interface TaskDao {
     fun getTasksByDate(
         userId: String,
         startOfDay: Long,
-        endOfDay: Long,
-        currentTime: Long = System.currentTimeMillis()
+        endOfDay: Long
     ): Flow<List<TaskEntity>>
 }

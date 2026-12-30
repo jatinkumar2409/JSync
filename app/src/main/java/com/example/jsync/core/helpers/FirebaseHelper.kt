@@ -1,7 +1,9 @@
 package com.example.jsync.core.helpers
 
+import android.content.Context
 import android.util.Log
 import com.example.jsync.domain.notifications.repos.NotificationRepository
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class FirebaseHelper(
+    private val context: Context,
     private val notificationRepository: NotificationRepository
 ) {
 
@@ -21,7 +24,8 @@ class FirebaseHelper(
 
         Log.i(TAG, "Received new refreshed FCM token: $newToken")
         scope.launch {
-            notificationRepository.rotateNotificationToken(newToken)
+            val deviceId = DeviceIdHelper.getDeviceId(context)
+            notificationRepository.rotateNotificationToken(newToken, deviceId)
                 .onFailure { e ->
                     Log.e(TAG, "Failed to rotate notification token: ${e.message}", e)
                 }
@@ -65,6 +69,28 @@ class FirebaseHelper(
                     Log.d(TAG, "Current FCM registration token: $token")
                     onSuccess(token)
                 }
+        }
+
+        fun setUserId(userId: String) {
+            runCatching {
+                FirebaseCrashlytics.getInstance().setUserId(userId)
+            }
+        }
+
+        fun clearUserId() {
+            runCatching {
+                FirebaseCrashlytics.getInstance().setUserId("")
+            }
+        }
+
+        fun recordNonFatal(throwable: Throwable, message: String? = null) {
+            runCatching {
+                val crashlytics = FirebaseCrashlytics.getInstance()
+                if (!message.isNullOrBlank()) {
+                    crashlytics.log(message)
+                }
+                crashlytics.recordException(throwable)
+            }
         }
     }
 }

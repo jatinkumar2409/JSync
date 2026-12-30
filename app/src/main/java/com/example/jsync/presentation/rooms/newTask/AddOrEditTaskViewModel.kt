@@ -19,6 +19,7 @@ import com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.AssignUserToTaskUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.RemoveTaskAssignmentUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.UpdateTaskForRoomUseCase
+import com.example.jsync.ui.theme.TaskColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,7 @@ data class AddOrEditTaskUiState(
     val priority: Int = 1,
     val taskType: Int = 1,
     val dueAt: Long? = null,
-    val expiryTime: Long? = null,
+    val color: Int = TaskColor.DEFAULT_CODE,
     val tags: List<String> = emptyList(),
     val availableTags: List<String> = listOf("Meeting", "Home", "General", "Urgent"),
     val roomMembers: List<AssigneeMemberUiModel> = emptyList(),
@@ -134,9 +135,9 @@ class AddOrEditTaskViewModel(
                         taskName = existingTask?.taskName ?: "",
                         contextText = existingTask?.context ?: "",
                         priority = existingTask?.priority ?: 1,
-                        taskType = existingTask?.type ?: 1,
+                        taskType = existingTask?.type?.takeIf { it in 1..3 } ?: 1,
                         dueAt = existingTask?.dueAt,
-                        expiryTime = existingTask?.expiryTime,
+                        color = existingTask?.color ?: TaskColor.DEFAULT_CODE,
                         tags = initialTags,
                         availableTags = (state.availableTags + roomCustomTags + initialTags).distinct(),
                         canAddTask = canAdd,
@@ -173,8 +174,8 @@ class AddOrEditTaskViewModel(
         _uiState.update { it.copy(dueAt = dueAt) }
     }
 
-    fun updateExpiryTime(expiryTime: Long?) {
-        _uiState.update { it.copy(expiryTime = expiryTime, error = null) }
+    fun updateColor(color: Int) {
+        _uiState.update { it.copy(color = color) }
     }
 
     fun toggleTag(tag: String) {
@@ -228,10 +229,6 @@ class AddOrEditTaskViewModel(
             _uiState.update { it.copy(error = "Task Name cannot be empty") }
             return
         }
-        if (currentState.taskType == 0 && currentState.expiryTime == null) {
-            _uiState.update { it.copy(error = "Please select an expiry date and time for expirable tasks") }
-            return
-        }
 
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -249,7 +246,7 @@ class AddOrEditTaskViewModel(
                     hasDone = currentState.existingTask?.hasDone ?: false,
                     tags = currentState.tags.joinToString(","),
                     belongsToDate = belongsToDate,
-                    expiryTime = if (currentState.taskType == 0) currentState.expiryTime else null,
+                    color = currentState.color,
                     version = currentState.existingTask?.version ?: 1L
                 )
 

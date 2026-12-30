@@ -19,7 +19,7 @@ data class TaskForRoomDTO(
     val tags: String = "",
     val updatedAt: Long = 0L,
     val belongsToDate: Long = 0L,
-    val expiryTime: Long? = null,
+    val color: Int = 0,
     val version: Long = 1L,
     val isDeleted: Boolean = false
 )

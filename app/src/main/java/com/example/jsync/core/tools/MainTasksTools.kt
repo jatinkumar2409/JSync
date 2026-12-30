@@ -78,12 +78,11 @@ class MainTasksTools(
         @ToolParam(description = "Optional Task ID. Pass empty string to auto-generate UUID.") id: String = "",
         @ToolParam(description = "Title or name of the task.") taskName: String,
         @ToolParam(description = "Due date timestamp in milliseconds. Pass null if no due date.") dueAt: Double? = null,
-        @ToolParam(description = "Task type: 0 = Expirable, 1 = Daily, 2 = Recurring, 3 = Long Running.") type: Int = 1,
+        @ToolParam(description = "Task type: 1 = Daily, 2 = Recurring, 3 = Long Running.") type: Int = 1,
         @ToolParam(description = "Priority level: 0 = Low, 1 = Medium, 2 = High.") priority: Int = 1,
         @ToolParam(description = "Whether the task is completed/done.") hasDone: Boolean = false,
         @ToolParam(description = "Tags associated with the task.") tags: String = "",
-        @ToolParam(description = "Belongs to date in milliseconds.") belongsToDate: Double = System.currentTimeMillis() + 0.0,
-        @ToolParam(description = "Expiry time in milliseconds. Pass null if no expiry.") expiryTime: Double? = null
+        @ToolParam(description = "Belongs to date in milliseconds.") belongsToDate: Double = System.currentTimeMillis() + 0.0
     ): String {
         try {
             val userId = getActiveUserId()
@@ -98,7 +97,6 @@ class MainTasksTools(
             val taskId = id.ifBlank { UUID.randomUUID().toString() }
             val dueAtLong = dueAt?.toLong()?.takeIf { it > 0L }
             val belongsToDateLong = if (belongsToDate > 0) belongsToDate.toLong() else System.currentTimeMillis()
-            val expiryTimeLong = expiryTime?.toLong()?.takeIf { it > 0L }
 
             val entity = TaskEntity(
                 id = taskId,
@@ -111,7 +109,6 @@ class MainTasksTools(
                 tags = tags,
                 updatedAt = System.currentTimeMillis(),
                 belongsToDate = belongsToDateLong,
-                expiryTime = expiryTimeLong,
                 syncState = SYNC_STATE.TO_BE_CREATED
             )
 

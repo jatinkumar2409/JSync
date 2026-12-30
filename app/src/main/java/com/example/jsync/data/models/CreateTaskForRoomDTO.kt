@@ -19,7 +19,7 @@ data class CreateTaskForRoomDTO(
     val tags: String = "",
     val updatedAt: Long = 0L,
     val belongsToDate: Long = 0L,
-    val expiryTime: Long? = null,
+    val color: Int = 0,
     val version: Long = 1L,
     val isDeleted: Boolean = false,
     val taskAssignees: List<TaskForRoomAssigneeDTO> = emptyList()
@@ -40,7 +40,7 @@ fun TaskForRoomDTO.toCreateTaskForRoomDto(
     tags = tags,
     updatedAt = updatedAt,
     belongsToDate = belongsToDate,
-    expiryTime = expiryTime,
+    color = color,
     version = version,
     isDeleted = isDeleted,
     taskAssignees = taskAssignees

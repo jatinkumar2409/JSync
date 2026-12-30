@@ -53,7 +53,7 @@ data class StaleTaskData(
     @SerialName("updated_at") val updatedAt: String = "",
     val version: Long = 1L,
     @SerialName("belongs_to_date") val belongsToDate: String = "",
-    @SerialName("expiry_time") val expiryTime: String? = null,
+    val color: Int = 0,
     @SerialName("is_deleted") val isDeleted: Boolean = false
 )
 
@@ -82,7 +82,7 @@ fun StaleTaskData.toTaskEntity(syncState: SYNC_STATE = SYNC_STATE.SYNCED): TaskE
         tags = this.tags,
         updatedAt = parseDateToMillis(this.updatedAt) ?: System.currentTimeMillis(),
         belongsToDate = parseDateToMillis(this.belongsToDate) ?: System.currentTimeMillis(),
-        expiryTime = parseDateToMillis(this.expiryTime),
+        color = this.color,
         version = this.version,
         syncState = syncState
     )

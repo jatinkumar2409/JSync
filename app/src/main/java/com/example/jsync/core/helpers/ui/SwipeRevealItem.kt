@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.outlined.Cancel
@@ -59,9 +60,7 @@ import androidx.compose.ui.unit.sp
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.data.models.TaskForUi
 import com.example.jsync.data.room.entities.SYNC_STATE
-import com.example.jsync.ui.theme.blue20
-import com.example.jsync.ui.theme.blue40
-import com.example.jsync.ui.theme.blue80
+import com.example.jsync.ui.theme.TaskColor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -283,13 +282,7 @@ fun TaskItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
-                        color = when (task.type) {
-                            0 -> blue20
-                            1 -> blue40
-                            2 -> blue80
-                            3 -> Color(0xFF5C6BC0)
-                            else -> Color.Transparent
-                        }
+                        color = TaskColor.colorFromCode(task.color)
                     )
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
@@ -300,34 +293,66 @@ fun TaskItem(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    val contentTint = if (isSystemInDarkTheme()) Color.White else Color.Black
                     Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = if (task.hasDone) Icons.Default.TaskAlt else Icons.Outlined.Task,
                             contentDescription = "tasks",
-                            tint = if (isSystemInDarkTheme()) Color.White else Color.Black
+                            tint = contentTint
                         )
+                        if (task.type == 3) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.HourglassTop,
+                                contentDescription = "Long running task",
+                                tint = contentTint,
+                                modifier = Modifier.width(18.dp).height(18.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = task.taskName,
-                            modifier = Modifier.fillMaxWidth(0.6f),
                             fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            color = if (isSystemInDarkTheme()) Color.White else Color.Black
+                            color = contentTint
                         )
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (task.dueAt == null) "" else timeHelper.formatTime(task.dueAt),
-                            color = if (isSystemInDarkTheme()) Color.White else Color.Black,
-                            modifier = Modifier.padding(end = if (!task.isCreatedByMe) 12.dp else 0.dp)
-                        )
+                        if (task.dueAt != null) {
+                            if (task.type == 3) {
+                                Column(
+                                    horizontalAlignment = Alignment.End,
+                                    modifier = Modifier.padding(end = if (!task.isCreatedByMe) 12.dp else 0.dp)
+                                ) {
+                                    Text(
+                                        text = timeHelper.formatTime(task.dueAt),
+                                        fontSize = 13.sp,
+                                        color = contentTint
+                                    )
+                                    Text(
+                                        text = timeHelper.formatDate(task.dueAt),
+                                        fontSize = 11.sp,
+                                        color = contentTint.copy(alpha = 0.85f)
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = timeHelper.formatTime(task.dueAt),
+                                    color = contentTint,
+                                    modifier = Modifier.padding(end = if (!task.isCreatedByMe) 12.dp else 0.dp)
+                                )
+                            }
+                        }
                         if (task.isCreatedByMe) {
                             IconButton(onClick = {
                                 if (task.syncState != SYNC_STATE.SYNCED && task.syncState != SYNC_STATE.SYNCING) {
@@ -378,7 +403,8 @@ private fun TaskItemWithUpdatesPreview() {
                 hasDone = false,
                 tags = "Work",
                 syncState = SYNC_STATE.SYNCED,
-                unreadDiscussionCount = 2
+                unreadDiscussionCount = 2,
+                color = 0
             ),
             offsetX = remember { Animatable(0f) }
         )
@@ -387,12 +413,13 @@ private fun TaskItemWithUpdatesPreview() {
                 id = "2",
                 taskName = "Fix Calendar Markers",
                 dueAt = 1797960000000L,
-                type = 0,
+                type = 3,
                 priority = 2,
                 hasDone = false,
                 tags = "UI",
                 syncState = SYNC_STATE.TO_BE_UPDATED,
-                unreadDiscussionCount = 6
+                unreadDiscussionCount = 6,
+                color = 1
             ),
             offsetX = remember { Animatable(0f) }
         )
@@ -406,7 +433,8 @@ private fun TaskItemWithUpdatesPreview() {
                 hasDone = true,
                 tags = "Release",
                 syncState = SYNC_STATE.SYNCED,
-                unreadDiscussionCount = 11
+                unreadDiscussionCount = 11,
+                color = 3
             ),
             offsetX = remember { Animatable(0f) }
         )

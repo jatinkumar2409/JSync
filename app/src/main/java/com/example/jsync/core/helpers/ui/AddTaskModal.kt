@@ -8,7 +8,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.data.models.TaskDTO
+import com.example.jsync.ui.theme.TaskColor
 import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
@@ -72,17 +76,17 @@ fun AddTaskModal(
     }
 
     var prioritySelection by remember { mutableIntStateOf(task_.priority) }
-    var taskTypeSelection by remember { mutableIntStateOf(task_.type) }
+    var taskTypeSelection by remember { mutableIntStateOf(task_.type.takeIf { it in 1..3 } ?: 1) }
+    var colorSelection by remember { mutableIntStateOf(task_.color) }
     var dueTime by remember { mutableStateOf<Long?>(task_.dueAt) }
-    var expiryTime by remember { mutableStateOf<Long?>(task_.expiryTime) }
 
     val priorities = listOf("Low", "Medium", "High")
-    val taskTypes = listOf("Expirable", "Daily", "Recurring", "Long Running")
+    val taskTypes = listOf(1 to "Daily", 2 to "Recurring", 3 to "Long Running")
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var timeDialog by remember { mutableStateOf(false) }
-    var expiryDialog by remember { mutableStateOf(false) }
+    var dueDateTimeDialog by remember { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -113,13 +117,13 @@ fun AddTaskModal(
             }
         }
 
-        if (expiryDialog) {
-            ExpiryDateTimePickerDialog(
-                initialTimestamp = expiryTime,
-                onDismiss = { expiryDialog = false },
+        if (dueDateTimeDialog) {
+            DueDateTimePickerDialog(
+                initialTimestamp = dueTime,
+                onDismiss = { dueDateTimeDialog = false },
                 onDateTimeSelected = {
-                    expiryTime = it
-                    expiryDialog = false
+                    dueTime = it
+                    dueDateTimeDialog = false
                 }
             )
         }
@@ -284,20 +288,20 @@ fun AddTaskModal(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
 
-                taskTypes.forEachIndexed { index, s ->
+                taskTypes.forEach { (typeCode, label) ->
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
 
                         RadioButton(
-                            selected = taskTypeSelection == index,
-                            onClick = { taskTypeSelection = index },
+                            selected = taskTypeSelection == typeCode,
+                            onClick = { taskTypeSelection = typeCode },
                             colors = RadioButtonDefaults.colors(
                                 selectedColor = Color.White
                             )
                         )
 
                         Text(
-                            text = s,
+                            text = label,
                             fontSize = 14.sp,
                             color = Color.White
                         )
@@ -311,9 +315,8 @@ fun AddTaskModal(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
                 Text(
-                    text = "Due Time",
+                    text = if (taskTypeSelection == 3) "Due Date & Time" else "Due Time",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = Color.White,
@@ -321,54 +324,41 @@ fun AddTaskModal(
                 )
 
                 Button(
-                    onClick = { timeDialog = true },
+                    onClick = {
+                        if (taskTypeSelection == 3) dueDateTimeDialog = true else timeDialog = true
+                    },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color.White,
                         contentColor = blue40
                     )
                 ) {
-                    Text("Pick")
+                    Text(
+                        text = when {
+                            dueTime != null && taskTypeSelection == 3 ->
+                                "${timeHelper.formatDate(dueTime!!)} • ${timeHelper.formatTime(dueTime!!)}"
+                            dueTime != null -> timeHelper.formatTime(dueTime!!)
+                            taskTypeSelection == 3 -> "Set Date & Time"
+                            else -> "Set Time"
+                        }
+                    )
                 }
             }
 
-            if (taskTypeSelection == 0) {
-                Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Expiry Date & Time *",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        )
-                        Text(
-                            text = if (expiryTime != null) {
-                                "${timeHelper.formatDate(expiryTime!!)} • ${timeHelper.formatTime(expiryTime!!)}"
-                            } else {
-                                "Required — please pick expiry date & time"
-                            },
-                            fontSize = 12.sp,
-                            color = Color.White.copy(alpha = 0.85f)
-                        )
-                    }
-
-                    Button(
-                        onClick = { expiryDialog = true },
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color.White,
-                            contentColor = blue40
-                        )
-                    ) {
-                        Text(if (expiryTime == null) "Pick" else "Change")
-                    }
-                }
-            }
+            Text(
+                text = "Card Color",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            TaskColorPicker(
+                selectedColorCode = colorSelection,
+                onColorSelected = { colorSelection = it },
+                selectedBorderColor = Color.White
+            )
 
             Spacer(modifier = Modifier.height(28.dp))
 
@@ -384,10 +374,6 @@ fun AddTaskModal(
                             Toast.makeText(context, "Task Name is empty", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
-                        if (taskTypeSelection == 0 && expiryTime == null) {
-                            Toast.makeText(context, "Please select expiry date and time", Toast.LENGTH_SHORT).show()
-                            return@Button
-                        }
                         val task = TaskDTO(
                             id = if(task_.id.trim().isEmpty())  UUID.randomUUID().toString() else task_.id ,
                             taskName = taskName,
@@ -396,7 +382,7 @@ fun AddTaskModal(
                             priority = prioritySelection,
                             hasDone = task_.hasDone,
                             tags = tags.joinToString(",") ,
-                            expiryTime = if (taskTypeSelection == 0) expiryTime else null,
+                            color = colorSelection,
                             belongsToDate = if(System.currentTimeMillis() >= timeHelper.getEndOfDay(date)) System.currentTimeMillis() else date
                         )
                       onAddTask(task)
@@ -495,7 +481,7 @@ fun AddTagDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ExpiryDateTimePickerDialog(
+fun DueDateTimePickerDialog(
     initialTimestamp: Long? = null,
     onDismiss: () -> Unit = {},
     onDateTimeSelected: (timestamp: Long) -> Unit = {}
@@ -505,7 +491,7 @@ fun ExpiryDateTimePickerDialog(
         if (initialTimestamp != null) {
             Instant.ofEpochMilli(initialTimestamp).atZone(zoneId).toLocalDateTime()
         } else {
-            LocalDateTime.of(LocalDate.now(), LocalTime.of(23, 59))
+            LocalDateTime.now()
         }
     }
     var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -542,7 +528,7 @@ fun ExpiryDateTimePickerDialog(
         }
     } else {
         TimePickerComp(
-            title = "Expiry Time",
+            title = "Due Time",
             initialHour = initialDateTime.hour,
             initialMinute = initialDateTime.minute,
             selectedDate = selectedDate!!,
@@ -617,6 +603,46 @@ fun TimePickerComp(
                     }
                 ) {
                     Text("Add")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TaskColorPicker(
+    selectedColorCode: Int,
+    onColorSelected: (Int) -> Unit,
+    enabled: Boolean = true,
+    selectedBorderColor: Color = Color.White,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        TaskColor.entries.forEach { taskColor ->
+            val isSelected = taskColor.code == selectedColorCode
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(taskColor.color)
+                    .border(
+                        width = if (isSelected) 3.dp else 1.dp,
+                        color = if (isSelected) selectedBorderColor else selectedBorderColor.copy(alpha = 0.35f),
+                        shape = CircleShape
+                    )
+                    .clickable(enabled = enabled) { onColorSelected(taskColor.code) },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isSelected) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "${taskColor.label} selected",
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

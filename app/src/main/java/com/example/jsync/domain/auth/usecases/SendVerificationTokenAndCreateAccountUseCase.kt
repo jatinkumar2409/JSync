@@ -1,6 +1,8 @@
 package com.example.jsync.domain.auth.usecases
 
+import android.content.Context
 import android.util.Log
+import com.example.jsync.core.helpers.DeviceIdHelper
 import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
@@ -14,6 +16,7 @@ import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.domain.auth.repos.EmailVerificationRepository
 
 class SendVerificationTokenAndCreateAccountUseCase(
+    private val context: Context,
     private val emailVerificationRepository: EmailVerificationRepository,
     private val manageToken: manageToken,
     private val prefDatastore: prefDatastore,
@@ -75,16 +78,19 @@ class SendVerificationTokenAndCreateAccountUseCase(
 
         return try {
             val fcmToken = FirebaseHelper.loadFcmTokenSync()?.takeIf { it.isNotBlank() }
+            val deviceId = DeviceIdHelper.getDeviceId(context)
             val result = emailVerificationRepository.verifyTokenAndSignUp(
                 token = normalizedToken,
                 name = trimmedName,
                 password = password,
                 fcmToken = fcmToken,
+                deviceId = deviceId,
             )
 
             result.onSuccess { tokens ->
                 manageToken.saveTokens(tokens.accessToken, tokens.refreshToken)
                 prefDatastore.saveUserId(tokens.userId)
+                FirebaseHelper.setUserId(tokens.userId)
                 roomUserDao.upsertUser(
                     RoomUser(
                         userId = tokens.userId,

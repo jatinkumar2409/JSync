@@ -74,9 +74,11 @@ class EmailVerificationRepoImpl : EmailVerificationRepository {
         name: String,
         password: String,
         fcmToken: String?,
+        deviceId: String,
     ): Result<AuthTokens> {
         val normalizedToken = token.trim()
         val trimmedName = name.trim()
+        val normalizedDeviceId = deviceId.trim()
         if (normalizedToken.isEmpty()) {
             return Result.failure(
                 EmailVerificationException(
@@ -102,6 +104,15 @@ class EmailVerificationRepoImpl : EmailVerificationRepository {
             )
         }
 
+        if (normalizedDeviceId.isEmpty()) {
+            return Result.failure(
+                EmailVerificationException(
+                    statusCode = null,
+                    message = "Device ID cannot be empty.",
+                ),
+            )
+        }
+
         return executePost(
             path = "/verify_token_and_sign_up",
             body = VerifyTokenAndSignUpRequest(
@@ -109,6 +120,7 @@ class EmailVerificationRepoImpl : EmailVerificationRepository {
                 name = trimmedName,
                 password = password,
                 fcmToken = fcmToken?.takeIf { it.isNotBlank() },
+                deviceId = normalizedDeviceId,
             ),
             defaultServerError = "Unable to complete sign up right now. Please try again later.",
             defaultClientError = "Invalid or expired verification token.",

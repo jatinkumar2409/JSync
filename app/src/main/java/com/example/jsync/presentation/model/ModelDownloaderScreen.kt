@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -31,9 +32,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +69,41 @@ fun ModelDownloaderScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isDark = isSystemInDarkTheme()
+    var showDownloadConfirmDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showDownloadConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showDownloadConfirmDialog = false },
+            title = {
+                Text(
+                    text = "Important Information",
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "The on-device AI model is approximately 2.5 GB in size. Please ensure you have enough RAM and free storage space available before downloading."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDownloadConfirmDialog = false
+                        viewModel.startDownload()
+                    }
+                ) {
+                    Text("Download")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDownloadConfirmDialog = false }
+                ) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -160,7 +200,7 @@ fun ModelDownloaderScreen(
                                     )
                             ) {
                                 Button(
-                                    onClick = { viewModel.startDownload() },
+                                    onClick = { showDownloadConfirmDialog = true },
                                     modifier = Modifier.fillMaxSize(),
                                     colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
                                     shape = RoundedCornerShape(16.dp)

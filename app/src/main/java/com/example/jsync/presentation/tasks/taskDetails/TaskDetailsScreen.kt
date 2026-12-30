@@ -64,10 +64,11 @@ import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.ui.BinaryDialog
 import com.example.jsync.core.helpers.ui.DiscussionMessageCard
 import com.example.jsync.core.helpers.ui.LoadingScreen
+import com.example.jsync.data.models.TaskForUi
 import com.example.jsync.data.room.entities.RoomUser
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskForRoomDiscussionMessage
-import com.example.jsync.ui.theme.blue80
+import com.example.jsync.ui.theme.TaskColor
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -168,6 +169,10 @@ fun TaskDetailsScreenContent(
         )
     }
 
+    val task = uiState.task
+    val taskColor = TaskColor.colorFromCode(task.color)
+    val cardContentTint = if (isSystemInDarkTheme()) Color.White else Color.Black
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -190,12 +195,12 @@ fun TaskDetailsScreenContent(
                 actions = {
                     IconButton(onClick = onToggleCompletion) {
                         Icon(
-                            imageVector = if (uiState.hasDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                            imageVector = if (task.hasDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                             contentDescription = "Toggle Complete",
-                            tint = if (uiState.hasDone) blue80 else Color.Gray
+                            tint = if (task.hasDone) taskColor else Color.Gray
                         )
                     }
-                    IconButton(onClick = { onEditClicked(uiState.taskId, uiState.roomId) }) {
+                    IconButton(onClick = { onEditClicked(task.id, uiState.roomId) }) {
                         Icon(
                             imageVector = Icons.Default.Edit,
                             contentDescription = "Edit Task"
@@ -238,7 +243,7 @@ fun TaskDetailsScreenContent(
                                     text = "Editing discussion message...",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = blue80
+                                    color = taskColor
                                 )
                                 IconButton(
                                     onClick = onCancelEditing,
@@ -267,7 +272,7 @@ fun TaskDetailsScreenContent(
                                 shape = RoundedCornerShape(24.dp),
                                 singleLine = true,
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = blue80,
+                                    focusedBorderColor = taskColor,
                                     unfocusedBorderColor = Color.Gray
                                 )
                             )
@@ -279,7 +284,7 @@ fun TaskDetailsScreenContent(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Send,
                                     contentDescription = "Send Message",
-                                    tint = if (discussionState.inputText.isNotBlank()) blue80 else Color.Gray
+                                    tint = if (discussionState.inputText.isNotBlank()) taskColor else Color.Gray
                                 )
                             }
                         }
@@ -307,7 +312,7 @@ fun TaskDetailsScreenContent(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                containerColor = taskColor
                             ),
                             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                         ) {
@@ -319,44 +324,42 @@ fun TaskDetailsScreenContent(
                             ) {
                                 // Task Name
                                 Text(
-                                    text = uiState.taskName.ifBlank { "Untitled Task" },
+                                    text = task.taskName.ifBlank { "Untitled Task" },
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSystemInDarkTheme()) Color.White else Color.Black
+                                    color = cardContentTint
                                 )
 
                                 // Context Description
                                 Text(
-                                    text = if (uiState.contextText.isNotBlank()) uiState.contextText else "No context provided.",
+                                    text = if (task.context.isNotBlank()) task.context else "No context provided.",
                                     fontSize = 14.sp,
-                                    color = if (uiState.contextText.isNotBlank()) MaterialTheme.colorScheme.onSurfaceVariant else Color.Gray,
+                                    color = if (task.context.isNotBlank()) cardContentTint.copy(alpha = 0.9f) else cardContentTint.copy(alpha = 0.65f),
                                     lineHeight = 20.sp
                                 )
 
-                                HorizontalDivider(color = Color.Gray.copy(alpha = 0.3f))
+                                val dueAt = task.dueAt
+                                if (dueAt != null) {
+                                    HorizontalDivider(color = cardContentTint.copy(alpha = 0.25f))
 
-                                // Due Date & Bell Icon at Bottom
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Notifications,
-                                        contentDescription = "Due Date",
-                                        tint = blue80,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    val dueFormatted = if (uiState.dueAt != null) {
-                                        "${timeHelper.formatDate(uiState.belongsToDate)} at ${timeHelper.formatTime(uiState.dueAt)}"
-                                    } else {
-                                        timeHelper.formatDate(uiState.belongsToDate)
+                                    // Due Date & Bell Icon at Bottom
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Notifications,
+                                            contentDescription = "Due Date",
+                                            tint = cardContentTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Due: ${timeHelper.formatDate(dueAt)} at ${timeHelper.formatTime(dueAt)}",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = cardContentTint.copy(alpha = 0.9f)
+                                        )
                                     }
-                                    Text(
-                                        text = "Due: $dueFormatted",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = if (isSystemInDarkTheme()) Color.LightGray else Color.DarkGray
-                                    )
                                 }
                             }
                         }
@@ -368,7 +371,7 @@ fun TaskDetailsScreenContent(
                                     .padding(start = 28.dp)
                                     .width(2.dp)
                                     .height(12.dp)
-                                    .background(blue80.copy(alpha = 0.6f))
+                                    .background(taskColor.copy(alpha = 0.6f))
                             )
                         } else {
                             Spacer(modifier = Modifier.height(8.dp))
@@ -423,7 +426,7 @@ fun TaskDetailsScreenContent(
                                             .padding(start = 28.dp)
                                             .width(2.dp)
                                             .height(12.dp)
-                                            .background(blue80.copy(alpha = 0.6f))
+                                            .background(taskColor.copy(alpha = 0.6f))
                                     )
                                 }
                             }
@@ -441,16 +444,21 @@ fun TaskDetailsScreenContent(
 fun TaskDetailsScreenPreview() {
     val sampleTaskState = TaskDetailsUiState(
         isLoading = false,
-        taskId = "task_123",
+        task = TaskForUi(
+            id = "task_123",
+            taskName = "Complete UI Design & Component Testing",
+            context = "All components must adhere to the Glimmer and Material 3 design systems. Ensure edge-to-edge support and responsive layout.",
+            dueAt = System.currentTimeMillis() + 3600000L,
+            type = 1,
+            priority = 2,
+            hasDone = false,
+            tags = "",
+            color = 0
+        ),
         roomId = "room_456",
         roomTitle = "Project Alpha",
         isRoomTask = true,
-        taskName = "Complete UI Design & Component Testing",
-        contextText = "All components must adhere to the Glimmer and Material 3 design systems. Ensure edge-to-edge support and responsive layout.",
-        belongsToDate = System.currentTimeMillis(),
-        dueAt = System.currentTimeMillis() + 3600000L,
-        hasDone = false,
-        priority = 2
+        belongsToDate = System.currentTimeMillis()
     )
 
     val sampleMessages = listOf(

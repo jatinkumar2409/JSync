@@ -18,6 +18,7 @@ import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 class AuthRepoImplementation(
@@ -28,12 +29,17 @@ class AuthRepoImplementation(
     override suspend fun signIn(
         email: String,
         password: String,
-        token: String
+        token: String,
+        deviceId: String
     ): Result<AuthTokens> {
+        val normalizedDeviceId = deviceId.trim()
+        if (normalizedDeviceId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Device ID cannot be empty."))
+        }
         return try {
             val response = client.post("/sign_in") {
                 contentType(ContentType.Application.Json)
-                setBody(SignInObject(email = email, password = password, token = token))
+                setBody(SignInObject(email = email, password = password, token = token, deviceId = normalizedDeviceId))
             }
             if (response.status.isSuccess()) {
                 Result.success(response.body<AuthTokens>())
@@ -116,7 +122,9 @@ class AuthRepoImplementation(
 private data class SignInObject(
     val email: String,
     val password: String,
-    val token: String = ""
+    val token: String = "",
+    @SerialName("device_id")
+    val deviceId: String
 )
 
 @Serializable

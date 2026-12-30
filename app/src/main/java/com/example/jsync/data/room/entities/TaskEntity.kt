@@ -13,14 +13,14 @@ data class TaskEntity(
     val id: String,
     val taskName: String,
     val userId: String,
-    val dueAt: Long?,
+    val dueAt: Long? = null,
     val type: Int,
     val priority: Int,
     val hasDone: Boolean,
     val tags: String,
     val updatedAt: Long,
     val belongsToDate: Long = System.currentTimeMillis(),
-    val expiryTime: Long? = null,
+    val color: Int = 0,
     val version: Long = 1L,
     val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED
 )

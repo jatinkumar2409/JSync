@@ -72,7 +72,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.ui.AddTagDialog
-import com.example.jsync.core.helpers.ui.ExpiryDateTimePickerDialog
+import com.example.jsync.core.helpers.ui.DueDateTimePickerDialog
+import com.example.jsync.core.helpers.ui.TaskColorPicker
 import com.example.jsync.core.helpers.ui.TimePickerComp
 import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
@@ -93,11 +94,10 @@ fun AddOrEditTaskScreen(
 
     var showAddTagDialog by remember { mutableStateOf(false) }
     var showTimePickerDialog by remember { mutableStateOf(false) }
-    var showExpiryPickerDialog by remember { mutableStateOf(false) }
     var showAssignMembersDialog by remember { mutableStateOf(false) }
 
     val priorities = listOf("Low", "Medium", "High")
-    val taskTypes = listOf("Expirable", "Daily", "Recurring", "Long Running")
+    val taskTypes = listOf(1 to "Daily", 2 to "Recurring", 3 to "Long Running")
     val colors = remember {
         listOf(
             blue40,
@@ -296,11 +296,11 @@ fun AddOrEditTaskScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    taskTypes.forEachIndexed { index, name ->
+                    taskTypes.forEach { (typeCode, name) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
-                                selected = uiState.taskType == index,
-                                onClick = { if (uiState.canAddTask) viewModel.updateTaskType(index) },
+                                selected = uiState.taskType == typeCode,
+                                onClick = { if (uiState.canAddTask) viewModel.updateTaskType(typeCode) },
                                 colors = RadioButtonDefaults.colors(selectedColor = blue80)
                             )
                             Text(text = name, fontSize = 14.sp)
@@ -314,52 +314,37 @@ fun AddOrEditTaskScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text(text = "Due Time", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        if (uiState.dueAt != null) {
-                            Text(
-                                text = timeHelper.formatDate(uiState.dueAt!!),
-                                fontSize = 13.sp,
-                                color = Color.Gray
-                            )
-                        }
-                    }
+                    Text(
+                        text = if (uiState.taskType == 3) "Due Date & Time" else "Due Time",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
                     Button(
                         onClick = { showTimePickerDialog = true },
                         enabled = uiState.canAddTask,
                         colors = ButtonDefaults.buttonColors(containerColor = blue80)
                     ) {
-                        Text(text = if (uiState.dueAt == null) "Set Time" else "Change")
+                        Text(
+                            text = when {
+                                uiState.dueAt != null && uiState.taskType == 3 ->
+                                    "${timeHelper.formatDate(uiState.dueAt!!)} • ${timeHelper.formatTime(uiState.dueAt!!)}"
+                                uiState.dueAt != null -> timeHelper.formatTime(uiState.dueAt!!)
+                                uiState.taskType == 3 -> "Set Date & Time"
+                                else -> "Set Time"
+                            }
+                        )
                     }
                 }
 
-                if (uiState.taskType == 0) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "Expiry Date & Time *", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                text = if (uiState.expiryTime != null) {
-                                    "${timeHelper.formatDate(uiState.expiryTime!!)} • ${timeHelper.formatTime(uiState.expiryTime!!)}"
-                                } else {
-                                    "Required for expirable tasks"
-                                },
-                                fontSize = 13.sp,
-                                color = if (uiState.expiryTime == null) MaterialTheme.colorScheme.error else Color.Gray
-                            )
-                        }
-                        Button(
-                            onClick = { showExpiryPickerDialog = true },
-                            enabled = uiState.canAddTask,
-                            colors = ButtonDefaults.buttonColors(containerColor = blue80)
-                        ) {
-                            Text(text = if (uiState.expiryTime == null) "Set Expiry" else "Change")
-                        }
-                    }
-                }
+                // Card Color Section
+                Text(text = "Card Color", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                TaskColorPicker(
+                    selectedColorCode = uiState.color,
+                    onColorSelected = { viewModel.updateColor(it) },
+                    enabled = uiState.canAddTask,
+                    selectedBorderColor = if (isSystemInDarkTheme()) Color.White else Color.Black
+                )
 
                 HorizontalDivider()
 
@@ -418,10 +403,7 @@ fun AddOrEditTaskScreen(
                 // Save Button
                 Button(
                     onClick = { viewModel.saveTask(belongsToDate) },
-                    enabled = uiState.canAddTask &&
-                        !uiState.isSaving &&
-                        uiState.taskName.isNotBlank() &&
-                        (uiState.taskType != 0 || uiState.expiryTime != null),
+                    enabled = uiState.canAddTask && !uiState.isSaving && uiState.taskName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = blue80)
@@ -452,27 +434,26 @@ fun AddOrEditTaskScreen(
         )
     }
 
-    // Time Picker Dialog
+    // Time / Date & Time Picker Dialog
     if (showTimePickerDialog) {
-        TimePickerComp(
-            onDismiss = { showTimePickerDialog = false },
-            onTimeSelected = { timestamp ->
-                viewModel.updateDueAt(timestamp)
-                showTimePickerDialog = false
-            }
-        )
-    }
-
-    // Expiry Date & Time Picker Dialog
-    if (showExpiryPickerDialog) {
-        ExpiryDateTimePickerDialog(
-            initialTimestamp = uiState.expiryTime,
-            onDismiss = { showExpiryPickerDialog = false },
-            onDateTimeSelected = { timestamp ->
-                viewModel.updateExpiryTime(timestamp)
-                showExpiryPickerDialog = false
-            }
-        )
+        if (uiState.taskType == 3) {
+            DueDateTimePickerDialog(
+                initialTimestamp = uiState.dueAt,
+                onDismiss = { showTimePickerDialog = false },
+                onDateTimeSelected = { timestamp ->
+                    viewModel.updateDueAt(timestamp)
+                    showTimePickerDialog = false
+                }
+            )
+        } else {
+            TimePickerComp(
+                onDismiss = { showTimePickerDialog = false },
+                onTimeSelected = { timestamp ->
+                    viewModel.updateDueAt(timestamp)
+                    showTimePickerDialog = false
+                }
+            )
+        }
     }
 
     // Assign Members Dialog

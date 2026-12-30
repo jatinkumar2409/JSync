@@ -24,10 +24,10 @@ import org.koin.dsl.module
 
 val domainModule = module {
     single {
-        SignInUseCase(get(), get(), get(), get(), get())
+        SignInUseCase(get(), get(), get(), get(), get(), get())
     }
     single {
-        SendVerificationTokenAndCreateAccountUseCase(get(), get(), get(), get())
+        SendVerificationTokenAndCreateAccountUseCase(get(), get(), get(), get(), get())
     }
     single {
         GetVerificationTokenUseCase(get())
@@ -48,13 +48,13 @@ val domainModule = module {
         LoadTasksUseCase(get())
     }
     single {
-        AddTaskUseCase(get(), get(), get(), get())
+        AddTaskUseCase(get(), get(), get(), get(), get())
     }
     single {
-        UpdateTaskUseCase(get(), get(), get(), get())
+        UpdateTaskUseCase(get(), get(), get(), get(), get())
     }
     single {
-        DeleteTaskUseCase(get(), get(), get(), get())
+        DeleteTaskUseCase(get(), get(), get(), get(), get())
     }
     single {
         LoadAllTasksUseCase(get())
@@ -63,10 +63,10 @@ val domainModule = module {
         RetryTaskUseCase(get(), get(), get(), get(), get())
     }
     single {
-        AddTaskCompletionUseCase(get(), get(), get())
+        AddTaskCompletionUseCase(get(), get(), get(), get())
     }
     single {
-        DeleteTaskCompletionUseCase(get(), get(), get(), get())
+        DeleteTaskCompletionUseCase(get(), get(), get(), get(), get())
     }
     single {
         LoadTaskCompletionsUseCase(get())

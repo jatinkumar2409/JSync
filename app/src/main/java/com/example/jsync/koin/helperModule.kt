@@ -78,7 +78,7 @@ val helperModule = module {
         )
     }
     single {
-        FirebaseHelper(get())
+        FirebaseHelper(get(), get())
     }
     single {
         PermissionHelper()

@@ -27,7 +27,7 @@ fun TaskEntity.toTaskDto() = TaskDTO(
     hasDone = this.hasDone,
     tags = this.tags,
     belongsToDate = this.belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     updatedAt = this.updatedAt
 )
@@ -43,7 +43,7 @@ fun TaskDTO.toTaskEntity(syncState : SYNC_STATE = SYNC_STATE.SYNCED) = TaskEntit
     tags = this.tags,
     updatedAt = this.updatedAt,
     belongsToDate = belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     syncState = syncState
 )
@@ -55,7 +55,8 @@ fun TaskDTO.toTaskForUi() = TaskForUi(
     type = this.type,
     priority = this.priority,
     hasDone = this.hasDone,
-    tags = this.tags
+    tags = this.tags,
+    color = this.color
 )
 
 fun TaskEntity.toTaskForUi() = TaskForUi(
@@ -66,7 +67,8 @@ fun TaskEntity.toTaskForUi() = TaskForUi(
     priority = this.priority,
     hasDone = this.hasDone,
     tags = this.tags,
-    syncState = this.syncState
+    syncState = this.syncState,
+    color = this.color
 )
 
 fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForUi(syncState: SYNC_STATE = this.syncState) = com.example.jsync.data.models.TaskForUi(
@@ -78,7 +80,8 @@ fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForUi(syncState: SYNC
     priority = this.priority,
     hasDone = this.hasDone,
     tags = this.tags,
-    syncState = syncState
+    syncState = syncState,
+    color = this.color
 )
 
 fun TaskCompletion.toTaskCompletionDto() = TaskCompletionDTO(
@@ -131,7 +134,7 @@ fun com.example.jsync.data.room.entities.TaskForRoom.toTaskForRoomDto() = com.ex
     tags = this.tags,
     updatedAt = this.updatedAt,
     belongsToDate = this.belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     isDeleted = this.isDeleted
 )
@@ -152,7 +155,7 @@ fun com.example.jsync.data.models.TaskForRoomDTO.toTaskForRoom(
     tags = this.tags,
     updatedAt = this.updatedAt,
     belongsToDate = this.belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     isDeleted = this.isDeleted,
     syncState = syncState,
@@ -195,7 +198,7 @@ fun TaskForRoom.toTaskDto() = com.example.jsync.data.models.TaskDTO(
     hasDone = this.hasDone,
     tags = this.tags,
     belongsToDate = this.belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     updatedAt = this.updatedAt
 )
@@ -260,7 +263,7 @@ fun JoinRoomTaskItemDTO.toTaskForRoom(
     tags = this.tags,
     updatedAt = this.updatedAt,
     belongsToDate = this.belongsToDate,
-    expiryTime = this.expiryTime,
+    color = this.color,
     version = this.version,
     isDeleted = this.isDeleted,
     syncState = syncState,
@@ -364,13 +367,12 @@ fun buildTaskForRoom(
     hasDone: Boolean = false,
     tags: String = "",
     belongsToDate: Long = System.currentTimeMillis(),
-    expiryTime: Long? = null,
+    color: Int = 0,
     version: Long = 1L
 ): com.example.jsync.data.room.entities.TaskForRoom {
     val taskId = id.ifBlank { java.util.UUID.randomUUID().toString() }
     val now = System.currentTimeMillis()
     val finalBelongsDate = if (now >= timeHelper.getEndOfDay(belongsToDate)) now else belongsToDate
-    val expiry = if (type == 0) expiryTime else null
 
     return com.example.jsync.data.room.entities.TaskForRoom(
         id = taskId,
@@ -385,7 +387,7 @@ fun buildTaskForRoom(
         tags = tags,
         updatedAt = now,
         belongsToDate = finalBelongsDate,
-        expiryTime = expiry,
+        color = color,
         version = version,
         isDeleted = false,
         syncState = SYNC_STATE.TO_BE_CREATED

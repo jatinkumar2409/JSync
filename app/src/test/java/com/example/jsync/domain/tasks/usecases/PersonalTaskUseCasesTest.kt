@@ -4,21 +4,17 @@ import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
-import com.example.jsync.data.models.DeleteTaskMessage
 import com.example.jsync.data.models.TaskDTO
-import com.example.jsync.data.models.TaskMessage
-import com.example.jsync.data.models.UpdateTaskMessage
 import com.example.jsync.data.room.Daos.TaskCompletionDao
 import com.example.jsync.data.room.Daos.TaskDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskCompletion
 import com.example.jsync.data.room.entities.TaskEntity
-import com.example.jsync.data.websockets.impls.WebsocketState
 import com.example.jsync.domain.tasks.repos.TaskCompletionRepo
 import com.example.jsync.domain.tasks.repos.TaskRepository
-import com.example.jsync.domain.websockets.repo.WebSocketsRepo
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -37,7 +33,6 @@ class PersonalTaskUseCasesTest {
     private lateinit var taskRepository: TaskRepository
     private lateinit var taskCompletionRepo: TaskCompletionRepo
     private lateinit var syncSchedular: SyncSchedular
-    private lateinit var webSocketsRepo: WebSocketsRepo
     private lateinit var prefDatastore: prefDatastore
     private lateinit var tokenAuthenticator: TokenAuthenticator
 
@@ -48,7 +43,6 @@ class PersonalTaskUseCasesTest {
         taskRepository = mockk()
         taskCompletionRepo = mockk()
         syncSchedular = mockk(relaxed = true)
-        webSocketsRepo = mockk(relaxed = true)
         prefDatastore = mockk(relaxed = true)
         tokenAuthenticator = mockk(relaxed = true)
 
@@ -76,59 +70,68 @@ class PersonalTaskUseCasesTest {
     )
 
     @Test
-    fun addTask_whenWebSocketConnected_savesLocallySendsWebSocketMessageAndEnqueuesSync() = runTest {
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.CONNECTED)
-        val useCase = AddTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+    fun addTask_whenHttpSucceeds_savesLocallyEnqueuesSyncThenCallsHttpAndMarksSynced() = runTest {
+        coEvery { taskRepository.addTask(any()) } returns Result.success(true)
+        val useCase = AddTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
 
         val result = useCase.execute(sampleTask(version = 0L, syncState = SYNC_STATE.UNSYNCED))
 
         assertEquals(SYNC_STATE.TO_BE_CREATED, result.syncState)
         assertEquals(1L, result.version)
         assertEquals("user-1", result.userId)
-        coVerify { taskDao.upsertTask(match { it.id == "t1" && it.syncState == SYNC_STATE.TO_BE_CREATED }) }
-        coVerify { webSocketsRepo.sendTask(match<TaskMessage> { it.task.id == "t1" }) }
-        verify { syncSchedular.enqueueSync() }
+        coVerifyOrder {
+            taskDao.upsertTask(match { it.id == "t1" && it.syncState == SYNC_STATE.TO_BE_CREATED })
+            syncSchedular.enqueueSync()
+            taskRepository.addTask(match { it.id == "t1" && it.version == 1L })
+            taskDao.markSyncedIfUnchanged(id = "t1", userId = "user-1", expectedVersion = 1L)
+        }
     }
 
     @Test
-    fun addTask_whenWebSocketDisconnected_savesLocallyAndEnqueuesSyncWithoutSendingWebSocket() = runTest {
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.DISCONNECTED)
-        val useCase = AddTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+    fun addTask_whenHttpFails_savesLocallyEnqueuesSyncAndLeavesPending() = runTest {
+        coEvery { taskRepository.addTask(any()) } returns Result.failure(Exception("400 Bad Request"))
+        val useCase = AddTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
 
         useCase.execute(sampleTask())
 
         coVerify { taskDao.upsertTask(any()) }
-        coVerify(exactly = 0) { webSocketsRepo.sendTask(any()) }
         verify { syncSchedular.enqueueSync() }
+        coVerify { taskRepository.addTask(any()) }
+        coVerify(exactly = 0) { taskDao.markSyncedIfUnchanged(any(), any(), any()) }
     }
 
     @Test
-    fun updateTask_whenExistingTaskIsSynced_incrementsVersionByOneAndMarksToBeUpdated() = runTest {
+    fun updateTask_whenExistingTaskIsSynced_incrementsVersionMarksToBeUpdatedEnqueuesSyncAndCallsHttpUpdate() = runTest {
         val existing = sampleTask(version = 3L, syncState = SYNC_STATE.SYNCED)
         coEvery { taskDao.getTaskById("t1") } returns existing
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.CONNECTED)
+        coEvery { taskRepository.updateTask(any()) } returns Result.success(true)
 
-        val useCase = UpdateTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+        val useCase = UpdateTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
         val updated = useCase.execute(existing.copy(taskName = "Updated"))
 
         assertEquals(4L, updated.version)
         assertEquals(SYNC_STATE.TO_BE_UPDATED, updated.syncState)
-        coVerify { taskDao.upsertTask(match { it.version == 4L && it.syncState == SYNC_STATE.TO_BE_UPDATED }) }
-        coVerify { webSocketsRepo.sendTask(match<UpdateTaskMessage> { it.task.version == 4L }) }
-        verify { syncSchedular.enqueueSync() }
+        coVerifyOrder {
+            taskDao.upsertTask(match { it.version == 4L && it.syncState == SYNC_STATE.TO_BE_UPDATED })
+            syncSchedular.enqueueSync()
+            taskRepository.updateTask(match { it.version == 4L })
+            taskDao.markSyncedIfUnchanged(id = "t1", userId = "user-1", expectedVersion = 4L)
+        }
     }
 
     @Test
-    fun updateTask_whenExistingTaskIsAlreadyUnsynced_preservesVersionAndStateAcrossOfflineEdits() = runTest {
+    fun updateTask_whenExistingTaskIsAlreadyUnsynced_preservesVersionAndCallsMatchingHttpEndpoint() = runTest {
         val offlineCreated = sampleTask(version = 1L, syncState = SYNC_STATE.TO_BE_CREATED)
         coEvery { taskDao.getTaskById("t1") } returns offlineCreated
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.DISCONNECTED)
+        coEvery { taskRepository.addTask(any()) } returns Result.failure(Exception("400 Bad Request"))
+        coEvery { taskRepository.updateTask(any()) } returns Result.failure(Exception("400 Bad Request"))
 
-        val useCase = UpdateTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+        val useCase = UpdateTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
         val updated = useCase.execute(offlineCreated.copy(taskName = "Edited Offline"))
 
         assertEquals(1L, updated.version)
         assertEquals(SYNC_STATE.TO_BE_CREATED, updated.syncState)
+        coVerify { taskRepository.addTask(match { it.version == 1L }) }
 
         val offlineUpdated = sampleTask(version = 4L, syncState = SYNC_STATE.TO_BE_UPDATED)
         coEvery { taskDao.getTaskById("t1") } returns offlineUpdated
@@ -136,46 +139,53 @@ class PersonalTaskUseCasesTest {
 
         assertEquals(4L, updatedAgain.version)
         assertEquals(SYNC_STATE.TO_BE_UPDATED, updatedAgain.syncState)
+        coVerify { taskRepository.updateTask(match { it.version == 4L }) }
     }
 
     @Test
-    fun deleteTask_whenExistingTaskIsToBeCreated_deletesLocallyWithoutSyncOrWebSocket() = runTest {
+    fun deleteTask_whenExistingTaskIsToBeCreated_deletesLocallyWithoutSyncOrHttp() = runTest {
         val localOnly = sampleTask(version = 1L, syncState = SYNC_STATE.TO_BE_CREATED)
         coEvery { taskDao.getTaskById("t1") } returns localOnly
 
-        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
         useCase.execute(localOnly)
 
         coVerify { taskDao.deleteTask(localOnly) }
-        coVerify(exactly = 0) { webSocketsRepo.sendTask(any()) }
+        coVerify(exactly = 0) { taskRepository.deleteTask(any()) }
         verify(exactly = 0) { syncSchedular.enqueueSync() }
     }
 
     @Test
-    fun deleteTask_whenExistingTaskIsSynced_incrementsVersionAndMarksToBeDeleted() = runTest {
+    fun deleteTask_whenExistingTaskIsSynced_incrementsVersionEnqueuesSyncCallsHttpAndDeletesLocally() = runTest {
         val synced = sampleTask(version = 2L, syncState = SYNC_STATE.SYNCED)
         coEvery { taskDao.getTaskById("t1") } returns synced
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.CONNECTED)
+        coEvery { taskRepository.deleteTask("t1") } returns Result.success(true)
 
-        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
         useCase.execute(synced)
 
-        coVerify { taskDao.upsertTask(match { it.version == 3L && it.syncState == SYNC_STATE.TO_BE_DELETED }) }
-        coVerify { prefDatastore.saveToBeDeletedTasks("t1") }
-        coVerify { webSocketsRepo.sendTask(match<DeleteTaskMessage> { it.task.version == 3L }) }
-        verify { syncSchedular.enqueueSync() }
+        coVerifyOrder {
+            taskDao.upsertTask(match { it.version == 3L && it.syncState == SYNC_STATE.TO_BE_DELETED })
+            prefDatastore.saveToBeDeletedTasks("t1")
+            syncSchedular.enqueueSync()
+            taskRepository.deleteTask("t1")
+            taskDao.deleteTask(match { it.id == "t1" && it.version == 3L })
+            prefDatastore.removeToBeDeletedTasks("t1")
+        }
     }
 
     @Test
     fun deleteTask_whenExistingTaskIsToBeUpdated_preservesVersionWhenMarkingToBeDeleted() = runTest {
         val pendingUpdate = sampleTask(version = 5L, syncState = SYNC_STATE.TO_BE_UPDATED)
         coEvery { taskDao.getTaskById("t1") } returns pendingUpdate
-        every { webSocketsRepo.websocketState } returns flowOf(WebsocketState.DISCONNECTED)
+        coEvery { taskRepository.deleteTask("t1") } returns Result.failure(Exception("400 Bad Request"))
 
-        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, webSocketsRepo, prefDatastore)
+        val useCase = DeleteTaskUseCase(taskDao, syncSchedular, taskRepository, prefDatastore, tokenAuthenticator)
         useCase.execute(pendingUpdate)
 
         coVerify { taskDao.upsertTask(match { it.version == 5L && it.syncState == SYNC_STATE.TO_BE_DELETED }) }
+        coVerify { taskRepository.deleteTask("t1") }
+        coVerify(exactly = 0) { taskDao.deleteTask(any()) }
     }
 
     @Test
@@ -208,7 +218,7 @@ class PersonalTaskUseCasesTest {
         val start = timeHelper.getStartOfDay(date)
         val end = timeHelper.getEndOfDay(date)
         val tasks = listOf(sampleTask())
-        every { taskDao.getTasksByDate("user-1", start, end, any()) } returns flowOf(tasks)
+        every { taskDao.getTasksByDate("user-1", start, end) } returns flowOf(tasks)
 
         val useCase = GetTasksOfDateUseCase(taskDao)
         val result = useCase.execute(date, "user-1").first()

@@ -1,23 +1,24 @@
 package com.example.jsync.domain.tasks.usecases
 
 import android.util.Log
+import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.SyncSchedular
+import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.core.helpers.toTaskDto
-import com.example.jsync.data.models.WebsocketMessage
 import com.example.jsync.data.room.Daos.TaskDao
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskEntity
-import com.example.jsync.data.websockets.impls.WebsocketState
-import com.example.jsync.domain.websockets.repo.WebSocketsRepo
+import com.example.jsync.domain.tasks.repos.TaskRepository
 import kotlinx.coroutines.flow.first
 
 class AddTaskUseCase(
     private val taskDao: TaskDao,
     private val syncSchedular: SyncSchedular,
-    private val webSocketsRepo: WebSocketsRepo,
-    private val prefDatastore: prefDatastore
+    private val taskRepository: TaskRepository,
+    private val prefDatastore: prefDatastore,
+    private val tokenAuthenticator: TokenAuthenticator
 ) {
     suspend fun execute(task: TaskEntity): TaskEntity {
         try {
@@ -28,31 +29,32 @@ class AddTaskUseCase(
                 syncState = SYNC_STATE.TO_BE_CREATED,
                 updatedAt = System.currentTimeMillis()
             )
-            Log.i("AddTaskUseCase", "Creating Task -> ID: ${newTask.id}, Name: '${newTask.taskName}', UserId: '$userId', BelongsToDate: ${newTask.belongsToDate} (${timeHelper.formatDate(newTask.belongsToDate)}), Version: ${newTask.version}")
+            Log.i("AddTaskUseCase", "1. Creating Task -> ID: ${newTask.id}, Name: '${newTask.taskName}', UserId: '$userId', BelongsToDate: ${newTask.belongsToDate} (${timeHelper.formatDate(newTask.belongsToDate)}), Version: ${newTask.version}")
 
             taskDao.upsertTask(newTask)
             Log.d("AddTaskUseCase", "Successfully saved Task ${newTask.id} to Room DB with state TO_BE_CREATED")
 
-            val wsState = webSocketsRepo.websocketState.first()
-            Log.d("AddTaskUseCase", "WebSocket state: $wsState")
-
-            if (wsState == WebsocketState.CONNECTED) {
-                try {
-                    val dto = newTask.toTaskDto()
-                    Log.d("AddTaskUseCase", "Sending WebSocket frame for task ${newTask.id}: $dto")
-                    webSocketsRepo.sendTask(
-                        com.example.jsync.data.models.TaskMessage(task = dto)
-                    )
-                    Log.i("AddTaskUseCase", "Successfully sent task ${newTask.id} over WebSocket")
-                } catch (e: Exception) {
-                    Log.w("AddTaskUseCase", "WebSocket sendTask failed for task ${newTask.id}: ${e.message}", e)
-                }
-            } else {
-                Log.w("AddTaskUseCase", "WebSocket is NOT connected ($wsState) -> Skipping WebSocket send for task ${newTask.id}")
-            }
-
+            Log.d("AddTaskUseCase", "2. Enqueueing WorkManager sync for task ${newTask.id}")
             syncSchedular.enqueueSync()
-            Log.d("AddTaskUseCase", "Enqueued WorkManager sync for task ${newTask.id}")
+
+            // 3. Immediately attempt HTTP request with exponential backoff (2 retries)
+            try {
+                Log.d("AddTaskUseCase", "3. Attempting immediate HTTP add for task ${newTask.id}")
+                val dto = newTask.toTaskDto()
+                val result = RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
+                    taskRepository.addTask(dto)
+                }
+                if (result.isSuccess) {
+                    taskDao.markSyncedIfUnchanged(
+                        id = newTask.id,
+                        userId = newTask.userId,
+                        expectedVersion = newTask.version
+                    )
+                    Log.i("AddTaskUseCase", "Immediate HTTP add succeeded; marked task ${newTask.id} as SYNCED")
+                }
+            } catch (e: Exception) {
+                Log.w("AddTaskUseCase", "Immediate HTTP add failed (WorkManager will retry): ${e.message}", e)
+            }
 
             return newTask
         } catch (e: Exception) {
