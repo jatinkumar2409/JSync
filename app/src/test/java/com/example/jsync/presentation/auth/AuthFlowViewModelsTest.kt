@@ -5,7 +5,7 @@ import com.example.jsync.core.helpers.TemporaryAuthState
 import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.EmailVerificationException
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.domain.auth.usecases.GetVerificationTokenUseCase
 import com.example.jsync.domain.auth.usecases.SendVerificationTokenAndCreateAccountUseCase
 import com.example.jsync.domain.auth.usecases.SignInUseCase
@@ -65,7 +65,7 @@ class AuthFlowViewModelsTest {
     @Test
     fun authViewModel_signUp_storesTempStateAndInvokesOnSuccessOnlyWhenTokenSent() = runTest {
         coEvery {
-            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenPurpose.EMAIL_VERIFICATION)
+            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenIntent.EMAIL_VERIFICATION)
         } returns Result.success(VerificationSuccessResponse(success = true))
 
         val viewModel = AuthScreenViewModel(
@@ -92,14 +92,14 @@ class AuthFlowViewModelsTest {
         assertEquals("alice@b.com", temporaryAuthState.getEmail())
         assertEquals("secret123", temporaryAuthState.getPassword())
         coVerify {
-            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenPurpose.EMAIL_VERIFICATION)
+            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenIntent.EMAIL_VERIFICATION)
         }
     }
 
     @Test
     fun authViewModel_signUp_whenTokenRequestFails_clearsTempStateAndDoesNotNavigate() = runTest {
         coEvery {
-            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenPurpose.EMAIL_VERIFICATION)
+            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenIntent.EMAIL_VERIFICATION)
         } returns Result.failure(EmailVerificationException(500, "Failed to send email"))
 
         val viewModel = AuthScreenViewModel(
@@ -147,7 +147,7 @@ class AuthFlowViewModelsTest {
 
         viewModel.onTokenChanged("123456")
         var succeeded = false
-        viewModel.submit(VerificationTokenPurpose.EMAIL_VERIFICATION) {
+        viewModel.submit(VerificationTokenIntent.EMAIL_VERIFICATION) {
             succeeded = true
         }
         advanceUntilIdle()
@@ -180,7 +180,7 @@ class AuthFlowViewModelsTest {
 
         viewModel.onTokenChanged("000000")
         var succeeded = false
-        viewModel.submit(VerificationTokenPurpose.EMAIL_VERIFICATION) {
+        viewModel.submit(VerificationTokenIntent.EMAIL_VERIFICATION) {
             succeeded = true
         }
         advanceUntilIdle()
@@ -195,7 +195,7 @@ class AuthFlowViewModelsTest {
     @Test
     fun getEmailForPasswordResetViewModel_whenUseCaseSucceeds_invokesOnTokenSent() = runTest {
         coEvery {
-            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenPurpose.PASSWORD_RESET)
+            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenIntent.ACCOUNT_PASSWORD_RESET)
         } returns Result.success(VerificationSuccessResponse(success = true))
 
         val viewModel = GetEmailForPasswordResetViewModel(getVerificationTokenUseCase)
@@ -212,7 +212,7 @@ class AuthFlowViewModelsTest {
     @Test
     fun getEmailForPasswordResetViewModel_whenUseCaseFails_setsSubmitErrorWithoutNavigating() = runTest {
         coEvery {
-            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenPurpose.PASSWORD_RESET)
+            getVerificationTokenUseCase.execute("alice@b.com", VerificationTokenIntent.ACCOUNT_PASSWORD_RESET)
         } returns Result.failure(EmailVerificationException(500, "Email delivery failed"))
 
         val viewModel = GetEmailForPasswordResetViewModel(getVerificationTokenUseCase)
@@ -242,7 +242,7 @@ class AuthFlowViewModelsTest {
         viewModel.onPasswordChanged("newPass1")
         viewModel.onConfirmPasswordChanged("newPass1")
         var succeeded = false
-        viewModel.submit(VerificationTokenPurpose.PASSWORD_RESET) {
+        viewModel.submit(VerificationTokenIntent.ACCOUNT_PASSWORD_RESET) {
             succeeded = true
         }
         advanceUntilIdle()
@@ -270,7 +270,7 @@ class AuthFlowViewModelsTest {
         viewModel.onPasswordChanged("newPass1")
         viewModel.onConfirmPasswordChanged("newPass1")
         var succeeded = false
-        viewModel.submit(VerificationTokenPurpose.PASSWORD_RESET) {
+        viewModel.submit(VerificationTokenIntent.ACCOUNT_PASSWORD_RESET) {
             succeeded = true
         }
         advanceUntilIdle()

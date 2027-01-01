@@ -13,7 +13,7 @@ class TokenAuthenticator(
 ) {
     private val mutex = Mutex()
     private val client = GetClient.getClient(
-        connectionTimeout = 12_000L, requestTimeout = 15_000L, socketTimeout = 15_000L
+        connectionTimeout = 32_000L, requestTimeout = 35_000L, socketTimeout = 35_000L
     )
 
     suspend fun rotateAccessToken(): String {

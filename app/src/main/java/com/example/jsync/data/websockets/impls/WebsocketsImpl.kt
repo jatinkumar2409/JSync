@@ -55,6 +55,7 @@ class WebsocketsImpl(
     private val client = HttpClient(OkHttp) {
         engine {
             config {
+                connectTimeout(30_000L, TimeUnit.MILLISECONDS)
                 pingInterval(PING_INTERVAL_SECONDS, TimeUnit.SECONDS)
             }
         }

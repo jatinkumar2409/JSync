@@ -2,7 +2,7 @@ package com.example.jsync.presentation
 
 import androidx.navigation3.runtime.NavKey
 import com.example.jsync.core.helpers.AgentSource
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -13,7 +13,7 @@ data object GetEmailForPasswordResetNavKey : NavKey
 
 @Serializable
 data class VerifyTokenAndResetPasswordNavKey(
-    val purpose: VerificationTokenPurpose,
+    val purpose: VerificationTokenIntent,
 ) : NavKey
 
 @Serializable
@@ -54,6 +54,12 @@ data class RoomTasksNavKey(val roomId: String) : NavKey
 
 @Serializable
 data class RoomInfoNavKey(val roomId: String) : NavKey
+
+@Serializable
+data class ChangeRoomPasswordNavKey(val roomId: String) : NavKey
+
+@Serializable
+data class ResetRoomPasswordNavKey(val roomId: String) : NavKey
 
 @Serializable
 data class AddOrEditTaskNavKey(val roomId: String, val taskId: String? = null) : NavKey

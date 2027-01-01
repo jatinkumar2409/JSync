@@ -1,7 +1,7 @@
 package com.example.jsync.koin
 
 import com.example.jsync.core.helpers.ActiveRoomTracker
-import com.example.jsync.core.helpers.AgentContextHolder
+import com.example.jsync.core.helpers.AgentService
 import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.core.helpers.NetworkObserver
@@ -54,6 +54,10 @@ val helperModule = module {
             deleteTaskUseCase = get(),
             loadAllTasksUseCase = get(),
             getTasksOfDateUseCase = get(),
+            addTaskCompletionUseCase = get(),
+            deleteTaskCompletionUseCase = get(),
+            loadTaskCompletionsUseCase = get(),
+            taskCompletionDao = get(),
             dataStore = get()
         )
     }
@@ -90,7 +94,7 @@ val helperModule = module {
         ActiveRoomTracker()
     }
     single {
-        AgentContextHolder(get(), get(), get(), get(), get(), get(), get())
+        AgentService(get(), get(), get(), get(), get(), get(), get(), get())
     }
     single {
         TemporaryAuthState()

@@ -2,11 +2,11 @@ package com.example.jsync.domain.auth.repos
 
 import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 
 interface EmailVerificationRepository {
     suspend fun sendVerification(
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
         email: String,
     ): Result<VerificationSuccessResponse>
 

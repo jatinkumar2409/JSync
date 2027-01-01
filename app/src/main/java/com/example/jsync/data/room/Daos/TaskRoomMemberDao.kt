@@ -30,6 +30,9 @@ interface TaskRoomMemberDao {
     @Query("UPDATE taskRoomMembers SET syncState = 'SYNCED' WHERE memberId = :memberId AND taskRoomId = :taskRoomId AND version = :expectedVersion")
     suspend fun markSyncedIfUnchanged(memberId: String, taskRoomId: String, expectedVersion: Long)
 
+    @Query("SELECT taskRoomId FROM taskRoomMembers WHERE memberId = :memberId AND removedOn IS NULL")
+    fun getActiveRoomIdsForMember(memberId: String): Flow<List<String>>
+
     @Query("DELETE FROM taskRoomMembers WHERE memberId = :memberId AND taskRoomId = :taskRoomId")
     suspend fun deleteMemberByIds(memberId: String, taskRoomId: String)
 }

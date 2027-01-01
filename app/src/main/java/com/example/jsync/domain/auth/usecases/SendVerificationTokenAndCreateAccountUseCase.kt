@@ -9,7 +9,7 @@ import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.EmailVerificationException
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.entities.RoomUser
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -24,7 +24,7 @@ class SendVerificationTokenAndCreateAccountUseCase(
 ) {
     suspend fun sendVerificationToken(
         email: String,
-        purpose: VerificationTokenPurpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
+        purpose: VerificationTokenIntent = VerificationTokenIntent.EMAIL_VERIFICATION,
     ): Result<VerificationSuccessResponse> {
         val trimmedEmail = email.trim()
         if (!EMAIL_REGEX.matches(trimmedEmail)) {

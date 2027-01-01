@@ -26,5 +26,6 @@ data class TaskRoomMember(
     val isAdmin: Boolean = false,
     val version: Long = 1L,
     val removedOn: Long? = null,
+    val joinedAt: Long,
     val syncState: SYNC_STATE = SYNC_STATE.UNSYNCED
 )

@@ -56,14 +56,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.ui.theme.JSyncTheme
 import com.example.jsync.ui.theme.blue80
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
 fun VerifyTokenAndResetPasswordScreen(
-    purpose: VerificationTokenPurpose,
+    purpose: VerificationTokenIntent,
     viewModel: VerifyTokenViewModel = koinViewModel(),
     onBack: () -> Unit = {},
     onVerified: () -> Unit = {},
@@ -97,7 +97,7 @@ fun VerifyTokenAndResetPasswordScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VerifyTokenAndResetPasswordContent(
-    purpose: VerificationTokenPurpose,
+    purpose: VerificationTokenIntent,
     uiState: VerifyTokenUiState,
     onBack: () -> Unit = {},
     onTokenChanged: (String) -> Unit = {},
@@ -107,7 +107,7 @@ private fun VerifyTokenAndResetPasswordContent(
     onToggleConfirmPasswordVisibility: () -> Unit = {},
     onSubmitClick: () -> Unit = {},
 ) {
-    val isPasswordReset = purpose == VerificationTokenPurpose.PASSWORD_RESET
+    val isPasswordReset = purpose == VerificationTokenIntent.ACCOUNT_PASSWORD_RESET
     val title = if (isPasswordReset) "Reset Password" else "Verify Email"
     val subtitle = if (isPasswordReset) {
         "Enter the 6-digit verification token sent to your email and set your new password."
@@ -409,7 +409,7 @@ private fun SixDigitTokenField(
 private fun VerifyEmailTokenPreview() {
     JSyncTheme(darkTheme = false) {
         VerifyTokenAndResetPasswordContent(
-            purpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
+            purpose = VerificationTokenIntent.EMAIL_VERIFICATION,
             uiState = VerifyTokenUiState(token = "4829"),
         )
     }
@@ -420,7 +420,7 @@ private fun VerifyEmailTokenPreview() {
 private fun VerifyPasswordResetTokenPreview() {
     JSyncTheme(darkTheme = true) {
         VerifyTokenAndResetPasswordContent(
-            purpose = VerificationTokenPurpose.PASSWORD_RESET,
+            purpose = VerificationTokenIntent.ACCOUNT_PASSWORD_RESET,
             uiState = VerifyTokenUiState(
                 token = "482910",
                 password = "secret123",

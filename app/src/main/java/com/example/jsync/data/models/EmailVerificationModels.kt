@@ -6,7 +6,8 @@ import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class SendVerificationRequest(
-    val purpose: VerificationTokenPurpose,
+    @SerialName("intent")
+    val purpose: VerificationTokenIntent,
     val email: String,
 )
 

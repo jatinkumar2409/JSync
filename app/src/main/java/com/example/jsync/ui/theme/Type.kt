@@ -1,35 +1,32 @@
 package com.example.jsync.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import com.example.jsync.R
 
-// Set of Material typography styles to start with
+val PoppinsFontFamily = FontFamily(
+    Font(R.font.poppins_regular, FontWeight.Normal),
+    Font(R.font.poppins_medium, FontWeight.Medium),
+)
+
+private val DefaultTypography = Typography()
+
 val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+    displayLarge = DefaultTypography.displayLarge.copy(fontFamily = PoppinsFontFamily),
+    displayMedium = DefaultTypography.displayMedium.copy(fontFamily = PoppinsFontFamily),
+    displaySmall = DefaultTypography.displaySmall.copy(fontFamily = PoppinsFontFamily),
+    headlineLarge = DefaultTypography.headlineLarge.copy(fontFamily = PoppinsFontFamily),
+    headlineMedium = DefaultTypography.headlineMedium.copy(fontFamily = PoppinsFontFamily),
+    headlineSmall = DefaultTypography.headlineSmall.copy(fontFamily = PoppinsFontFamily),
+    titleLarge = DefaultTypography.titleLarge.copy(fontFamily = PoppinsFontFamily),
+    titleMedium = DefaultTypography.titleMedium.copy(fontFamily = PoppinsFontFamily),
+    titleSmall = DefaultTypography.titleSmall.copy(fontFamily = PoppinsFontFamily),
+    bodyLarge = DefaultTypography.bodyLarge.copy(fontFamily = PoppinsFontFamily),
+    bodyMedium = DefaultTypography.bodyMedium.copy(fontFamily = PoppinsFontFamily),
+    bodySmall = DefaultTypography.bodySmall.copy(fontFamily = PoppinsFontFamily),
+    labelLarge = DefaultTypography.labelLarge.copy(fontFamily = PoppinsFontFamily),
+    labelMedium = DefaultTypography.labelMedium.copy(fontFamily = PoppinsFontFamily),
+    labelSmall = DefaultTypography.labelSmall.copy(fontFamily = PoppinsFontFamily),
 )

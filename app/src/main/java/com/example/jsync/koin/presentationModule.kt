@@ -45,10 +45,10 @@ val presentationModule = module {
         ModelDownloaderViewModel(get())
     }
     viewModel {
-        AgentConversationViewModel(get(), get())
+        AgentConversationViewModel(get())
     }
     viewModel {
-        com.example.jsync.presentation.rooms.myrooms.MyRoomsViewModel(get())
+        com.example.jsync.presentation.rooms.myrooms.MyRoomsViewModel(get(), get(), get())
     }
     viewModel {
         com.example.jsync.presentation.rooms.newroom.NewRoomViewModel(get(), get(), get())
@@ -66,7 +66,17 @@ val presentationModule = module {
     }
     viewModel {
         com.example.jsync.presentation.rooms.roomInfo.RoomInfoViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get()
+        )
+    }
+    viewModel {
+        com.example.jsync.presentation.rooms.changePassword.ChangeRoomPasswordViewModel(
+            get(), get(), get(), get(), get()
+        )
+    }
+    viewModel {
+        com.example.jsync.presentation.rooms.resetPassword.ResetRoomPasswordViewModel(
+            get(), get()
         )
     }
     viewModel {

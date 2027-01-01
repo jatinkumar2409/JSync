@@ -6,7 +6,7 @@ import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.EmailVerificationException
 import com.example.jsync.data.models.SendVerificationRequest
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.data.models.VerifyTokenAndResetPasswordRequest
 import com.example.jsync.data.models.VerifyTokenAndSignUpRequest
 import com.example.jsync.domain.auth.repos.EmailVerificationRepository
@@ -23,13 +23,13 @@ import io.ktor.http.contentType
 class EmailVerificationRepoImpl : EmailVerificationRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 15_000L,
-        requestTimeout = 12_000L,
-        socketTimeout = 12_000L,
+        connectionTimeout = 35_000L,
+        requestTimeout = 32_000L,
+        socketTimeout = 32_000L,
     )
 
     override suspend fun sendVerification(
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
         email: String,
     ): Result<VerificationSuccessResponse> {
         val trimmedEmail = email.trim()

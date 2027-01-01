@@ -28,8 +28,6 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,13 +44,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.jsync.core.helpers.AgentSource
@@ -78,7 +76,7 @@ fun AgentConversationScreen(
     val listState = rememberLazyListState()
 
     val handleBack: () -> Unit = {
-        viewModel.clearSource()
+//        viewModel.clearSource()
         onBack?.invoke()
     }
 
@@ -86,13 +84,13 @@ fun AgentConversationScreen(
         handleBack()
     }
 
-    LaunchedEffect(source, roomId) {
+    LaunchedEffect(Unit) {
         viewModel.setSource(source, roomId)
     }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+            listState.animateScrollToItem(messages.size)
         }
     }
 
@@ -170,28 +168,26 @@ fun AgentConversationScreen(
                 .background(MaterialTheme.colorScheme.background),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-           Box(
+            val introMessage = remember(source) {
+                buildIntroMessage(source)
+            }
+
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (messages.isEmpty()) {
-                    EmptyChatPlaceholder(modelState = modelState, source = source)
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(
-                            items = messages,
-                            key = { it.id }
-                        ) { message ->
-                            ChatMessageItem(message = message)
-                        }
-                    }
+                item(key = introMessage.id) {
+                    ChatMessageItem(message = introMessage)
+                }
+                items(
+                    items = messages,
+                    key = { it.id }
+                ) { message ->
+                    ChatMessageItem(message = message)
                 }
             }
 
@@ -361,85 +357,17 @@ private fun ChatMessageItem(message: ChatMessage) {
     }
 }
 
-@Composable
-private fun EmptyChatPlaceholder(modelState: ModelState, source: AgentSource) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(listOf(blue20, blue40, blue80)),
-                    shape = RoundedCornerShape(24.dp)
-                ),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-        ) {
-            Column(
-                modifier = Modifier.padding(28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(
-                            brush = Brush.linearGradient(
-                                colors = listOf(blue20, blue40, blue80)
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                Text(
-                    text = if (source == AgentSource.TASK_ROOMS) {
-                        "How can I help with this room?"
-                    } else {
-                        "How can I help you today?"
-                    },
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isSystemInDarkTheme()) Color.White else Color.Black,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                val examplesText = if (source == AgentSource.TASK_ROOMS) {
-                    "Try asking:\n• \"Show tasks in this room for today\"\n• \"Add a high priority task to review PR\"\n• \"Assign Alex to task review PR\""
-                } else {
-                    "Try asking:\n• \"Add a high priority task to study Kotlin at 5 PM\"\n• \"Show me all my active tasks\"\n• \"Mark task study Kotlin as completed\""
-                }
-
-                Text(
-                    text = examplesText,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Normal,
-                    lineHeight = 22.sp,
-                    color = Color.Gray,
-                    textAlign = TextAlign.Start
-                )
-            }
-        }
+private fun buildIntroMessage(source: AgentSource): ChatMessage {
+    val text = if (source == AgentSource.TASK_ROOMS) {
+        "Hi! How can I help with this room?\n\nTry asking:\n• \"Show tasks in this room for today\"\n• \"Add a high priority task to review PR\"\n• \"Assign Alex to task review PR\""
+    } else {
+        "Hi! How can I help you today?\n\nTry asking:\n• \"Add a high priority task to study Kotlin at 5 PM\"\n• \"Show me all my active tasks\"\n• \"Mark task study Kotlin as completed\""
     }
+    return ChatMessage(
+        id = "intro_${source.name}",
+        sender = MessageSender.AGENT,
+        text = text
+    )
 }
 
 @Composable

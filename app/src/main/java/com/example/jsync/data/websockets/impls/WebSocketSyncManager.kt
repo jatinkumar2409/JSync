@@ -2,6 +2,7 @@ package com.example.jsync.data.websockets.impls
 
 import android.util.Log
 import com.example.jsync.core.helpers.ActiveRoomTracker
+import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.toTaskAssigneeForRoom
 import com.example.jsync.core.helpers.toTaskCompletion
 import com.example.jsync.core.helpers.toTaskCompletionForRoom
@@ -56,6 +57,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import com.example.jsync.data.models.TaskRoomMemberDTO
+import com.example.jsync.data.room.Daos.TaskRoomSettingsDao
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 class WebSocketSyncManager(
@@ -69,7 +73,9 @@ class WebSocketSyncManager(
     private val taskRoomMemberDao: TaskRoomMemberDao,
     private val joinMemberInRoomUseCase: JoinMemberInRoomUseCase,
     private val taskForRoomDiscussionMessageDao: TaskForRoomDiscussionMessageDao,
-    private val activeRoomTracker: ActiveRoomTracker
+    private val activeRoomTracker: ActiveRoomTracker,
+    private val taskRoomSettingsDao: TaskRoomSettingsDao,
+    private val prefDatastore: prefDatastore
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
@@ -200,10 +206,10 @@ class WebSocketSyncManager(
                 )
             }
             is RemoveMemberMessage -> {
-                taskRoomMemberDao.deleteMemberByIds(message.member.memberId, message.taskRoomId.ifBlank { message.member.taskRoomId })
+                handleRemoveMember(message.taskRoomId, message.member)
             }
             is RemoveMemberFromRoomMessage -> {
-                taskRoomMemberDao.deleteMemberByIds(message.member.memberId, message.taskRoomId.ifBlank { message.member.taskRoomId })
+                handleRemoveMember(message.taskRoomId, message.member)
             }
             is UpdateRoomMessage -> {
                 taskRoomDao.upsertTaskRoom(message.room.toTaskRoom(SYNC_STATE.SYNCED))
@@ -233,6 +239,19 @@ class WebSocketSyncManager(
             }
 
             is PingMessage, PongMessage, is ErrorForTaskCompletionMessage -> {}
+        }
+    }
+
+    private suspend fun handleRemoveMember(taskRoomId: String, member: TaskRoomMemberDTO) {
+        val roomId = taskRoomId.ifBlank { member.taskRoomId }
+        if (roomId.isBlank()) return
+        val currentUserId = prefDatastore.userId.firstOrNull().orEmpty()
+        taskRoomMemberDao.deleteMemberByIds(member.memberId, roomId)
+        if (currentUserId.isNotBlank() && member.memberId == currentUserId) {
+            taskRoomSettingsDao.deleteSettingsByRoomId(roomId)
+            Log.i("WebSocketSyncManager", "Current user ($currentUserId) was removed from room $roomId")
+        } else {
+            Log.d("WebSocketSyncManager", "Removed member ${member.memberId} from room $roomId")
         }
     }
 

@@ -18,7 +18,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 
 class TaskRepoImplementation(private val manageToken: manageToken) : TaskRepository {
-    private val client = GetClient.getClient(connectionTimeout = 30_000L, requestTimeout = 30_000L, socketTimeout = 60_000L)
+    private val client = GetClient.getClient(connectionTimeout = 50_000L, requestTimeout = 50_000L, socketTimeout = 80_000L)
 
     override suspend fun addTask(taskDTO: TaskDTO): Result<Boolean> {
         val token = manageToken.getAccessToken() ?: ""

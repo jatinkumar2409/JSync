@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
 class AuthRepoImplementation(
     private val manageToken: manageToken
 ) : AuthRepository {
-    private val client = GetClient.getClient(connectionTimeout = 15_000L, requestTimeout = 12_000L, socketTimeout = 12_000L)
+    private val client = GetClient.getClient(connectionTimeout = 50_000L, requestTimeout = 40_000L, socketTimeout = 40_000L)
 
     override suspend fun signIn(
         email: String,

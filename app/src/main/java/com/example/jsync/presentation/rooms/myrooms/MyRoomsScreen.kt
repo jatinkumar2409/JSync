@@ -204,10 +204,11 @@ private fun RoomItemCard(
     onClick: () -> Unit = {}
 ) {
     val room = roomItem.room
+    val isDisabled = room.isDeleted || roomItem.isRemoved
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() },
+            .clickable(enabled = !isDisabled) { onClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant
@@ -231,7 +232,7 @@ private fun RoomItemCard(
                     Icon(
                         imageVector = Icons.Default.Group,
                         contentDescription = "Room Icon",
-                        tint = blue80
+                        tint = if (isDisabled) MaterialTheme.colorScheme.error else blue80
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
@@ -242,10 +243,24 @@ private fun RoomItemCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (roomItem.unreadUpdatesCount > 0) {
+                if (!isDisabled && roomItem.unreadUpdatesCount > 0) {
                     Spacer(modifier = Modifier.width(8.dp))
                     UnreadUpdatesBadge(count = roomItem.unreadUpdatesCount)
                 }
+            }
+
+            if (room.isDeleted || roomItem.isRemoved) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (room.isDeleted) {
+                        "This Room has been deleted"
+                    } else {
+                        "You were removed from ${room.title.ifBlank { "this room" }}"
+                    },
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.Medium
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))

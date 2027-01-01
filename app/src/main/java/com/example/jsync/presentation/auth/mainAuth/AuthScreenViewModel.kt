@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.TemporaryAuthState
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.domain.auth.usecases.GetVerificationTokenUseCase
 import com.example.jsync.domain.auth.usecases.SignInUseCase
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +43,7 @@ class AuthScreenViewModel(
         viewModelScope.launch {
             val result = getVerificationTokenUseCase.execute(
                 email = trimmedEmail,
-                purpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
+                purpose = VerificationTokenIntent.EMAIL_VERIFICATION,
             )
             result.fold(
                 onSuccess = { response ->

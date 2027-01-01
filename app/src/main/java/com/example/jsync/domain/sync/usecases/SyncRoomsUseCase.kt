@@ -67,7 +67,7 @@ class SyncRoomsUseCase(
         // Process Rooms
         data.rooms.forEach { remoteRoomDto ->
             if (remoteRoomDto.isDeleted) {
-                taskRoomDao.deleteTaskRoomById(remoteRoomDto.id)
+                taskRoomDao.upsertTaskRoom(remoteRoomDto.toTaskRoom(SYNC_STATE.SYNCED))
                 taskRoomSettingsDao.deleteSettingsByRoomId(remoteRoomDto.id)
             } else {
                 val localRoom = taskRoomDao.getTaskRoomById(remoteRoomDto.id)

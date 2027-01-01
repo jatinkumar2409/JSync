@@ -36,6 +36,7 @@ class AddRoomUseCase(
                         memberId = taskRoom.creatorId,
                         taskRoomId = taskRoom.id,
                         isAdmin = true,
+                        joinedAt = taskRoom.createdAt,
                         syncState = SYNC_STATE.SYNCED
                     )
                     taskRoomMemberDao.upsertMember(creatorMember)

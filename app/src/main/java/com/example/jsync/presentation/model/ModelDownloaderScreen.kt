@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.jsync.domain.model.ModelDownloadState
 import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
@@ -180,7 +181,7 @@ fun ModelDownloaderScreen(
                     Spacer(modifier = Modifier.height(28.dp))
 
                     when (val state = uiState) {
-                        is ModelDownloadUiState.Idle -> {
+                        is ModelDownloadState.Idle -> {
                             Text(
                                 text = "AI Model download is required to proceed.",
                                 fontSize = 13.sp,
@@ -224,7 +225,7 @@ fun ModelDownloaderScreen(
                             }
                         }
 
-                        is ModelDownloadUiState.Downloading -> {
+                        is ModelDownloadState.Downloading -> {
                             val percent = (state.progress * 100).toInt()
                             val progressText = if (state.totalBytes > 0) {
                                 "${formatBytes(state.downloadedBytes)} / ${formatBytes(state.totalBytes)}"
@@ -270,9 +271,26 @@ fun ModelDownloaderScreen(
                                 fontSize = 12.sp,
                                 color = Color.Gray
                             )
+
+                            Spacer(modifier = Modifier.height(20.dp))
+
+                            OutlinedButton(
+                                onClick = { viewModel.cancelDownload() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Text(
+                                    text = "Cancel Download",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
 
-                        is ModelDownloadUiState.AlreadyDownloaded -> {
+                        is ModelDownloadState.AlreadyDownloaded -> {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
@@ -321,7 +339,7 @@ fun ModelDownloaderScreen(
                             }
                         }
 
-                        is ModelDownloadUiState.Success -> {
+                        is ModelDownloadState.Success -> {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
@@ -370,7 +388,7 @@ fun ModelDownloaderScreen(
                             }
                         }
 
-                        is ModelDownloadUiState.Error -> {
+                        is ModelDownloadState.Error -> {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center

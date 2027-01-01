@@ -225,7 +225,8 @@ fun TaskRoomMember.toTaskRoomMemberDto() = com.example.jsync.data.models.TaskRoo
     taskRoomId = this.taskRoomId,
     isAdmin = this.isAdmin,
     version = this.version,
-    removedOn = this.removedOn
+    removedOn = this.removedOn,
+    joinedAt = this.joinedAt
 )
 
 fun TaskRoomMemberDTO.toTaskRoomMember(syncState: SYNC_STATE = SYNC_STATE.SYNCED) = com.example.jsync.data.room.entities.TaskRoomMember(
@@ -234,6 +235,7 @@ fun TaskRoomMemberDTO.toTaskRoomMember(syncState: SYNC_STATE = SYNC_STATE.SYNCED
     isAdmin = this.isAdmin,
     version = this.version,
     removedOn = this.removedOn,
+    joinedAt = this.joinedAt,
     syncState = syncState
 )
 

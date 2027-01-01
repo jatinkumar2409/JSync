@@ -83,10 +83,10 @@ val dataModule = module {
         )
     }
     single<ModelRepository> {
-        ModelRepoImplementation(get())
+        ModelRepoImplementation(get(), get())
     }
     single<ModelManager> {
-        ModelManagerImpl(get(), get(), get())
+        ModelManagerImpl(get(), get())
     }
     single<com.example.jsync.domain.rooms.repos.RoomsRepository> {
         com.example.jsync.data.rooms.impls.RoomsRepoImplementation(get(), get())
@@ -108,7 +108,7 @@ val dataModule = module {
     }
     single(createdAtStart = true) {
         com.example.jsync.data.websockets.impls.WebSocketSyncManager(
-            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         ).apply {
             startListening()
         }

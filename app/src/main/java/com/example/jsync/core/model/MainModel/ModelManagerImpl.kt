@@ -2,7 +2,7 @@ package com.example.jsync.core.model.MainModel
 
 import android.content.Context
 import android.util.Log
-import com.example.jsync.core.helpers.AgentContextHolder
+import com.example.jsync.core.helpers.AgentSource
 import com.example.jsync.core.helpers.FirebaseHelper
 import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.data.models.ModelState
@@ -17,21 +17,30 @@ import com.google.ai.edge.litertlm.ExperimentalFlags
 import com.google.ai.edge.litertlm.LogSeverity
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
+import com.google.ai.edge.litertlm.ThinkingConfig
+import com.google.ai.edge.litertlm.ToolSet
 import com.google.ai.edge.litertlm.tool
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-@OptIn(ExperimentalApi::class)
+@OptIn(ExperimentalApi::class, ExperimentalCoroutinesApi::class)
 class ModelManagerImpl(
     private val context: Context,
-    private val modelDownloader: ModelDownloader,
-    private val agentContextHolder: AgentContextHolder
+    private val modelDownloader: ModelDownloader
 ) : ModelManager {
 
     companion object {
@@ -41,8 +50,22 @@ class ModelManagerImpl(
     private val _modelState = MutableStateFlow<ModelState>(ModelState.Idle)
     override val modelState: StateFlow<ModelState> = _modelState.asStateFlow()
 
+    private val modelLifecycleDispatcher = Dispatchers.IO.limitedParallelism(1)
+    private val cleanupScope = CoroutineScope(SupervisorJob() + modelLifecycleDispatcher)
+
+    @Volatile
     private var engine: Engine? = null
+
+    @Volatile
     private var conversation: Conversation? = null
+
+    @Volatile
+    override var source: AgentSource? = null
+        private set
+
+    @Volatile
+    override var roomId: String? = null
+        private set
 
     init {
         try {
@@ -54,28 +77,35 @@ class ModelManagerImpl(
         }
     }
 
-    override suspend fun initialize(): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun initialize(
+        source: AgentSource,
+        roomId: String?,
+        systemPrompt: String,
+        toolSets: List<ToolSet>,
+    ): Result<Unit> = withContext(modelLifecycleDispatcher) {
         try {
-            val source = agentContextHolder.currentSource.value
-                ?: return@withContext Result.failure(
-                    IllegalStateException("Agent source is null. Cannot initialize model without an active source.")
-                )
-            val systemPrompt = agentContextHolder.currentSystemPrompt.value
-            if (systemPrompt.isNullOrBlank()) {
+            currentCoroutineContext().ensureActive()
+            if (systemPrompt.isBlank()) {
                 return@withContext Result.failure(
-                    IllegalStateException("System prompt is null or blank for source=$source.")
+                    IllegalStateException("System prompt is blank for source=$source.")
                 )
             }
-            val toolSets = agentContextHolder.currentToolSets.value
             if (toolSets.isEmpty()) {
                 return@withContext Result.failure(
                     IllegalStateException("Available tool sets are empty for source=$source.")
                 )
             }
 
+            if (conversation != null && this@ModelManagerImpl.source == source && this@ModelManagerImpl.roomId == roomId) {
+                Log.d(TAG, "Reusing existing Conversation for source=$source, roomId=$roomId.")
+                _modelState.value = ModelState.Ready
+                return@withContext Result.success(Unit)
+            }
+
+            _modelState.value = ModelState.Initializing
+
             if (engine == null) {
                 Log.i(TAG, "Starting LiteRT Model Engine initialization...")
-                _modelState.value = ModelState.Initializing
 
                 val modelFile = modelDownloader.getModelFile()
                 Log.d(TAG, "Model file path: ${modelFile.absolutePath}, exists: ${modelFile.exists()}, length: ${modelFile.length()} bytes")
@@ -88,35 +118,65 @@ class ModelManagerImpl(
                 val engineConfig = EngineConfig(
                     modelPath = modelFile.absolutePath,
                     cacheDir = cacheDir,
-                    backend = Backend.CPU()
+                    backend = Backend.CPU(threadCount = 4)
                 )
 
-                Log.i(TAG, "Creating Engine instance with Backend.CPU()...")
+                Log.i(TAG, "Creating Engine instance with Backend.CPU(threadCount = 4)...")
                 val newEngine = Engine(engineConfig)
                 newEngine.initialize()
                 engine = newEngine
                 Log.i(TAG, "Engine initialized successfully!")
             } else {
-                Log.d(TAG, "Reusing cached Engine; creating fresh Conversation for source=$source.")
+                Log.d(TAG, "Reusing cached Engine; creating fresh Conversation for source=$source, roomId=$roomId.")
             }
+
+            currentCoroutineContext().ensureActive()
 
             val activeEngine = engine ?: throw IllegalStateException("Engine is not initialized.")
 
-            conversation?.close()
+            val previousConversation = conversation
             conversation = null
+            this@ModelManagerImpl.source = null
+            this@ModelManagerImpl.roomId = null
+            previousConversation?.let {
+                runCatching { it.close() }
+                    .onFailure { e -> Log.w(TAG, "Error closing previous conversation: ${e.message}") }
+            }
 
             val toolProviders = toolSets.map { tool(it) }
             val conversationConfig = ConversationConfig(
                 systemInstruction = Contents.of(systemPrompt),
                 tools = toolProviders,
-                automaticToolCalling = true
+                automaticToolCalling = true,
+                prefillPrefaceOnInit = true,
+                thinkingConfig = ThinkingConfig(enableThinking = false)
             )
-            conversation = activeEngine.createConversation(conversationConfig)
+            val newConversation = activeEngine.createConversation(conversationConfig)
 
+            if (!coroutineContext.isActive) {
+                runCatching { newConversation.close() }
+                conversation = null
+                this@ModelManagerImpl.source = null
+                this@ModelManagerImpl.roomId = null
+                _modelState.value = ModelState.Idle
+                currentCoroutineContext().ensureActive()
+            }
+
+            conversation = newConversation
+            this@ModelManagerImpl.source = source
+            this@ModelManagerImpl.roomId = roomId
             _modelState.value = ModelState.Ready
-            Log.i(TAG, "ModelManager initialization COMPLETE for source=$source.")
+            Log.i(TAG, "ModelManager initialization COMPLETE for source=$source, roomId=$roomId.")
 
             Result.success(Unit)
+        } catch (e: CancellationException) {
+            Log.i(TAG, "Model initialization cancelled cleanly")
+            runCatching { conversation?.close() }
+            conversation = null
+            this@ModelManagerImpl.source = null
+            this@ModelManagerImpl.roomId = null
+            _modelState.value = ModelState.Idle
+            throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Model initialization FAILED with ${e.javaClass.name}: ${e.message}", e)
             FirebaseHelper.recordNonFatal(e, "Model initialization failed")
@@ -129,24 +189,29 @@ class ModelManagerImpl(
     }
 
     override suspend fun processMessage(
+        source: AgentSource,
+        roomId: String?,
+        systemPrompt: String,
+        toolSets: List<ToolSet>,
         userMessage: String,
-        onToken: (String) -> Unit
+        onToken: (String) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val source = agentContextHolder.currentSource.value
-                ?: throw IllegalStateException("Agent source is null. Cannot process message without an active source.")
-            val systemPrompt = agentContextHolder.currentSystemPrompt.value
-            require(!systemPrompt.isNullOrBlank()) {
+            require(systemPrompt.isNotBlank()) {
                 "System prompt is null or blank for source=$source."
             }
-            val toolSets = agentContextHolder.currentToolSets.value
             require(toolSets.isNotEmpty()) {
                 "Available tool sets are empty for source=$source."
             }
 
             if (conversation == null || engine == null) {
                 Log.w(TAG, "Engine or Conversation missing for source=$source. Initializing...")
-                val initResult = initialize()
+                val initResult = initialize(
+                    source = source,
+                    roomId = roomId,
+                    systemPrompt = systemPrompt,
+                    toolSets = toolSets
+                )
                 if (initResult.isFailure) {
                     val ex = initResult.exceptionOrNull() ?: IllegalStateException("Engine initialization failed.")
                     Log.e(TAG, "Auto-initialization failed during processMessage", ex)
@@ -154,9 +219,7 @@ class ModelManagerImpl(
                 }
             }
 
-            if (agentContextHolder.currentSource.value == null) {
-                throw IllegalStateException("Agent source became null. Aborting message processing.")
-            }
+            currentCoroutineContext().ensureActive()
 
             val conv = conversation ?: throw IllegalStateException("Conversation is null after initialization")
 
@@ -214,30 +277,44 @@ class ModelManagerImpl(
     }
 
     override fun resetConversation() {
-        try {
-            Log.i(TAG, "Closing active Conversation (keeping Engine cached)...")
-            conversation?.close()
-        } catch (e: Throwable) {
-            Log.w(TAG, "Error closing conversation: ${e.message}")
-        } finally {
-            conversation = null
-            if (_modelState.value !is ModelState.Error) {
-                _modelState.value = ModelState.Idle
-            }
-        }
+//        val convToClose = conversation
+//        conversation = null
+//        this@ModelManagerImpl.source = null
+//        this@ModelManagerImpl.roomId = null
+//        _modelState.value = ModelState.Idle
+//
+//        if (convToClose != null) {
+//            cleanupScope.launch {
+//                try {
+//                    Log.i(TAG, "Closing active Conversation on IO (keeping Engine cached)...")
+//                    convToClose.close()
+//                } catch (e: Throwable) {
+//                    Log.w(TAG, "Error closing conversation: ${e.message}")
+//                }
+//            }
+//        }
     }
 
     override fun close() {
-        try {
-            Log.i(TAG, "Closing Conversation and Engine...")
-            conversation?.close()
-            conversation = null
-            engine?.close()
-            engine = null
-            _modelState.value = ModelState.Idle
-        } catch (e: Throwable) {
-            Log.e(TAG, "Error closing engine: ${e.localizedMessage}", e)
-            _modelState.value = ModelState.Error("Error closing engine: ${e.localizedMessage}", e)
+        val convToClose = conversation
+        val engineToClose = engine
+        conversation = null
+        engine = null
+        this@ModelManagerImpl.source = null
+        this@ModelManagerImpl.roomId = null
+        _modelState.value = ModelState.Idle
+
+        if (convToClose != null || engineToClose != null) {
+            cleanupScope.launch {
+                try {
+                    Log.i(TAG, "Closing Conversation and Engine on IO...")
+                    convToClose?.close()
+                    engineToClose?.close()
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Error closing engine: ${e.localizedMessage}", e)
+                    _modelState.value = ModelState.Error("Error closing engine: ${e.localizedMessage}", e)
+                }
+            }
         }
     }
 }

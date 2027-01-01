@@ -3,18 +3,18 @@ package com.example.jsync.domain.auth.usecases
 import android.util.Log
 import com.example.jsync.data.models.EmailVerificationException
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.domain.auth.repos.EmailVerificationRepository
 
 /**
- * Validates the target email and requests a verification token for the given [VerificationTokenPurpose].
+ * Validates the target email and requests a verification token for the given [VerificationTokenIntent].
  */
 class GetVerificationTokenUseCase(
     private val emailVerificationRepository: EmailVerificationRepository,
 ) {
     suspend fun execute(
         email: String,
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
     ): Result<VerificationSuccessResponse> {
         val trimmedEmail = email.trim()
         if (!EMAIL_REGEX.matches(trimmedEmail)) {

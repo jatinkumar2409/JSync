@@ -16,6 +16,7 @@ import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskRoom
 import com.example.jsync.data.room.entities.TaskRoomMember
 import com.example.jsync.data.room.entities.TaskRoomSettings
+import com.example.jsync.domain.rooms.repos.RoomsRepository
 import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,10 +39,17 @@ data class RoomInfoUiState(
     val isPasswordVisible: Boolean = false,
     val allowMembersToCreateTasks: Boolean = false,
     val allowMembersToAssignTasks: Boolean = false,
+    val initialAllowMembersToCreateTasks: Boolean = false,
+    val initialAllowMembersToAssignTasks: Boolean = false,
     val isActionInProgress: Boolean = false,
     val isRoomDeletedOrLeft: Boolean = false,
+    val actionMessage: String? = null,
     val error: String? = null
-)
+) {
+    val hasSettingsChanged: Boolean
+        get() = allowMembersToCreateTasks != initialAllowMembersToCreateTasks ||
+            allowMembersToAssignTasks != initialAllowMembersToAssignTasks
+}
 
 class RoomInfoViewModel(
     private val taskRoomDao: TaskRoomDao,
@@ -50,6 +58,7 @@ class RoomInfoViewModel(
     private val taskRoomSettingsDao: TaskRoomSettingsDao,
     private val prefDatastore: prefDatastore,
     private val taskForRoomRepo: TaskForRoomRepository,
+    private val roomsRepository: RoomsRepository,
     private val tokenAuthenticator: TokenAuthenticator,
     private val syncSchedular: SyncSchedular
 ) : ViewModel() {
@@ -78,10 +87,14 @@ class RoomInfoViewModel(
                 // Observe room settings from DB
                 launch {
                     taskRoomSettingsDao.observeSettingsForRoom(roomId).collect { settings ->
+                        val create = settings?.allowMembersToCreateTasks ?: false
+                        val assign = settings?.allowMembersToAssignTasks ?: false
                         _uiState.update { state ->
                             state.copy(
-                                allowMembersToCreateTasks = settings?.allowMembersToCreateTasks ?: false,
-                                allowMembersToAssignTasks = settings?.allowMembersToAssignTasks ?: false
+                                allowMembersToCreateTasks = create,
+                                allowMembersToAssignTasks = assign,
+                                initialAllowMembersToCreateTasks = create,
+                                initialAllowMembersToAssignTasks = assign
                             )
                         }
                     }
@@ -120,99 +133,162 @@ class RoomInfoViewModel(
         _uiState.update { it.copy(isPasswordVisible = !it.isPasswordVisible) }
     }
 
+    fun clearMessages() {
+        _uiState.update { it.copy(error = null, actionMessage = null) }
+    }
+
     fun setAllowMembersToCreateTasks(enabled: Boolean) {
         _uiState.update { it.copy(allowMembersToCreateTasks = enabled) }
-        viewModelScope.launch {
-            val roomId = _uiState.value.room?.id ?: return@launch
-            val existing = taskRoomSettingsDao.getSettingsForRoom(roomId)
-            val updated = TaskRoomSettings(
-                taskRoomId = roomId,
-                allowMembersToCreateTasks = enabled,
-                allowMembersToAssignTasks = _uiState.value.allowMembersToAssignTasks,
-                version = (existing?.version ?: 1L) + 1L,
-                syncState = SYNC_STATE.TO_BE_UPDATED
-            )
-            taskRoomSettingsDao.upsertSettings(updated)
-        }
     }
 
     fun setAllowMembersToAssignTasks(enabled: Boolean) {
         _uiState.update { it.copy(allowMembersToAssignTasks = enabled) }
+    }
+
+    fun updateRoomSettings(roomId: String) {
         viewModelScope.launch {
-            val roomId = _uiState.value.room?.id ?: return@launch
-            val existing = taskRoomSettingsDao.getSettingsForRoom(roomId)
-            val updated = TaskRoomSettings(
-                taskRoomId = roomId,
-                allowMembersToCreateTasks = _uiState.value.allowMembersToCreateTasks,
-                allowMembersToAssignTasks = enabled,
-                version = (existing?.version ?: 1L) + 1L,
-                syncState = SYNC_STATE.TO_BE_UPDATED
+            val state = _uiState.value
+            if (state.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+
+            val result = roomsRepository.saveRoomSettings(
+                roomId = roomId,
+                allowMembersToCreateTasks = state.allowMembersToCreateTasks,
+                allowMembersToAssignTasks = state.allowMembersToAssignTasks
             )
-            taskRoomSettingsDao.upsertSettings(updated)
+            result.fold(
+                onSuccess = {
+                    val existing = taskRoomSettingsDao.getSettingsForRoom(roomId)
+                    taskRoomSettingsDao.upsertSettings(
+                        TaskRoomSettings(
+                            taskRoomId = roomId,
+                            allowMembersToCreateTasks = state.allowMembersToCreateTasks,
+                            allowMembersToAssignTasks = state.allowMembersToAssignTasks,
+                            version = (existing?.version ?: 1L) + 1L,
+                            syncState = SYNC_STATE.SYNCED
+                        )
+                    )
+                    _uiState.update {
+                        it.copy(
+                            isActionInProgress = false,
+                            initialAllowMembersToCreateTasks = state.allowMembersToCreateTasks,
+                            initialAllowMembersToAssignTasks = state.allowMembersToAssignTasks,
+                            actionMessage = "Room settings updated"
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isActionInProgress = false,
+                            error = error.message ?: "Failed to update room settings"
+                        )
+                    }
+                }
+            )
+        }
+    }
+
+    fun promoteToAdmin(roomId: String, member: TaskRoomMember) {
+        viewModelScope.launch {
+            if (_uiState.value.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+
+            roomsRepository.createGroupAdmin(roomId = roomId, memberId = member.memberId).fold(
+                onSuccess = {
+                    taskRoomMemberDao.upsertMember(member.copy(isAdmin = true, syncState = SYNC_STATE.SYNCED))
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, actionMessage = "Member promoted to Admin")
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to promote member")
+                    }
+                }
+            )
+        }
+    }
+
+    fun demoteFromAdmin(roomId: String, member: TaskRoomMember) {
+        viewModelScope.launch {
+            if (_uiState.value.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+
+            roomsRepository.removeAsAdmin(roomId = roomId, memberId = member.memberId).fold(
+                onSuccess = {
+                    taskRoomMemberDao.upsertMember(member.copy(isAdmin = false, syncState = SYNC_STATE.SYNCED))
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, actionMessage = "Admin privileges removed")
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to demote admin")
+                    }
+                }
+            )
+        }
+    }
+
+    fun removeMemberFromRoom(roomId: String, member: TaskRoomMember) {
+        viewModelScope.launch {
+            if (_uiState.value.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+
+            roomsRepository.removeMemberFromRoom(roomId = roomId, memberId = member.memberId).fold(
+                onSuccess = {
+                    taskRoomMemberDao.deleteMemberByIds(memberId = member.memberId, taskRoomId = roomId)
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, actionMessage = "Member removed from room")
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to remove member")
+                    }
+                }
+            )
         }
     }
 
     fun leaveRoom(roomId: String) {
         viewModelScope.launch {
             val userId = _uiState.value.currentUserId
-            val room = _uiState.value.room
-            if (userId.isBlank() || room == null) return@launch
+            if (userId.isBlank() || _uiState.value.isActionInProgress) return@launch
 
-            try {
-                _uiState.update { it.copy(isActionInProgress = true) }
-
-                // Delete local room member & room
-                taskRoomMemberDao.deleteMemberByIds(memberId = userId, taskRoomId = roomId)
-                taskRoomDao.deleteTaskRoomById(roomId)
-
-                syncSchedular.enqueueSyncForRooms()
-
-                // Attempt server call
-                try {
-                    RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
-                        taskForRoomRepo.removeTaskRoomMember(
-                            memberId = userId,
-                            taskRoomId = roomId,
-                            version = room.version
-                        )
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+            roomsRepository.leaveGroup(roomId).fold(
+                onSuccess = {
+                    taskRoomMemberDao.deleteMemberByIds(memberId = userId, taskRoomId = roomId)
+                    taskRoomDao.deleteTaskRoomById(roomId)
+                    _uiState.update { it.copy(isActionInProgress = false, isRoomDeletedOrLeft = true) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to leave room")
                     }
-                } catch (e: Exception) {
-                    Log.w("RoomInfoVM", "Server leave room call failed (WorkManager will sync): ${e.message}")
                 }
-
-                _uiState.update { it.copy(isActionInProgress = false, isRoomDeletedOrLeft = true) }
-            } catch (e: Exception) {
-                Log.e("RoomInfoVM", "Error leaving room: ${e.message}", e)
-                _uiState.update { it.copy(isActionInProgress = false, error = e.message) }
-            }
+            )
         }
     }
 
     fun deleteRoom(roomId: String) {
         viewModelScope.launch {
-            val room = _uiState.value.room ?: return@launch
-            try {
-                _uiState.update { it.copy(isActionInProgress = true) }
+            if (_uiState.value.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
 
-                // Delete local room
-                taskRoomDao.deleteTaskRoomById(roomId)
-
-                syncSchedular.enqueueSyncForRooms()
-
-                // Attempt server call
-                try {
-                    RetryRequest.callWithRetry(authenticator = tokenAuthenticator, maxRetries = 2) {
-                        taskForRoomRepo.removeTaskRoom(taskRoomId = roomId, version = room.version)
+            roomsRepository.deleteGroup(roomId).fold(
+                onSuccess = {
+                    taskRoomDao.deleteTaskRoomById(roomId)
+                    _uiState.update { it.copy(isActionInProgress = false, isRoomDeletedOrLeft = true) }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to delete room")
                     }
-                } catch (e: Exception) {
-                    Log.w("RoomInfoVM", "Server delete room call failed (WorkManager will sync): ${e.message}")
                 }
-
-                _uiState.update { it.copy(isActionInProgress = false, isRoomDeletedOrLeft = true) }
-            } catch (e: Exception) {
-                Log.e("RoomInfoVM", "Error deleting room: ${e.message}", e)
-                _uiState.update { it.copy(isActionInProgress = false, error = e.message) }
-            }
+            )
         }
     }
 }

@@ -47,8 +47,9 @@ class JoinRoomUseCase(
                 val roomId = joinData.roomInfo.id
                 Log.d("JoinRoomUseCase", "Backend successfully joined room $roomId with ${joinData.members.size} members and ${joinData.tasks.size} tasks")
 
-                // 1. Save Room Info & Settings
+                // 1. Save Room Info & Settings (keep the entered password instead of the server hash)
                 val roomToSave = joinData.roomInfo.toTaskRoom(syncState = SYNC_STATE.SYNCED)
+                    .copy(password = joinTaskRoomDTO.password)
                 taskRoomDao.upsertTaskRoom(roomToSave)
                 joinData.roomInfo.settings?.let { settingsDto ->
                     taskRoomSettingsDao.upsertSettings(settingsDto.toTaskRoomSettings(taskRoomId = roomId, syncState = SYNC_STATE.SYNCED))
@@ -77,7 +78,7 @@ class JoinRoomUseCase(
                 // 4. Save Task Completions
                 joinData.taskCompletions.forEach { completionItem ->
                     if (completionItem.isDeleted) {
-                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(completionItem.id)
+                        taskCompletionForRoomDao.deleteTaskCompletionForRoomById(completionItem.taskForRoomId)
                     } else {
                         taskCompletionForRoomDao.upsertTaskCompletionForRoom(
                             completionItem.toTaskCompletionForRoom(roomId = roomId, syncState = SYNC_STATE.SYNCED)

@@ -28,15 +28,17 @@ import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.domain.model.ModelRepository
 import com.example.jsync.domain.sync.usecases.SyncDataUseCase
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.presentation.AboutScreen
 import com.example.jsync.presentation.AddOrEditTaskNavKey
 import com.example.jsync.presentation.AgentConversationScreen
 import com.example.jsync.presentation.AuthScreen
+import com.example.jsync.presentation.ChangeRoomPasswordNavKey
 import com.example.jsync.presentation.GetEmailForPasswordResetNavKey
 import com.example.jsync.presentation.HomeScreen
 import com.example.jsync.presentation.ModelDownloaderScreen
 import com.example.jsync.presentation.NewRoomScreen
+import com.example.jsync.presentation.ResetRoomPasswordNavKey
 import com.example.jsync.presentation.RoomInfoNavKey
 import com.example.jsync.presentation.RoomTasksNavKey
 import com.example.jsync.presentation.SettingsScreen
@@ -118,7 +120,7 @@ class MainActivity : ComponentActivity(){
                                     navigateToVerifyEmail = {
                                         mainBackStack.add(
                                             VerifyTokenAndResetPasswordNavKey(
-                                                purpose = VerificationTokenPurpose.EMAIL_VERIFICATION,
+                                                purpose = VerificationTokenIntent.EMAIL_VERIFICATION,
                                             ),
                                         )
                                     },
@@ -144,7 +146,7 @@ class MainActivity : ComponentActivity(){
                                         ).show()
                                         mainBackStack.add(
                                             VerifyTokenAndResetPasswordNavKey(
-                                                purpose = VerificationTokenPurpose.PASSWORD_RESET,
+                                                purpose = VerificationTokenIntent.ACCOUNT_PASSWORD_RESET,
                                             ),
                                         )
                                     },
@@ -157,7 +159,7 @@ class MainActivity : ComponentActivity(){
                                         mainBackStack.removeLastOrNull()
                                     },
                                     onVerified = {
-                                        if (key.purpose == VerificationTokenPurpose.EMAIL_VERIFICATION) {
+                                        if (key.purpose == VerificationTokenIntent.EMAIL_VERIFICATION) {
                                             Toast.makeText(
                                                 this@MainActivity,
                                                 "Account Created Successfully",
@@ -286,6 +288,37 @@ class MainActivity : ComponentActivity(){
                                     roomId = key.roomId,
                                     onBack = {
                                         mainBackStack.removeLastOrNull()
+                                    },
+                                    onChangePasswordClicked = { roomId ->
+                                        mainBackStack.add(ChangeRoomPasswordNavKey(roomId))
+                                    }
+                                )
+                            }
+                            entry<ChangeRoomPasswordNavKey> { key ->
+                                com.example.jsync.presentation.rooms.changePassword.ChangeRoomPasswordScreen(
+                                    roomId = key.roomId,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onPasswordChanged = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onForgotPasswordTokenSent = {
+                                        mainBackStack.add(ResetRoomPasswordNavKey(key.roomId))
+                                    }
+                                )
+                            }
+                            entry<ResetRoomPasswordNavKey> { key ->
+                                com.example.jsync.presentation.rooms.resetPassword.ResetRoomPasswordScreen(
+                                    roomId = key.roomId,
+                                    onBack = {
+                                        mainBackStack.removeLastOrNull()
+                                    },
+                                    onResetSuccess = {
+                                        mainBackStack.removeLastOrNull()
+                                        if (mainBackStack.lastOrNull() is ChangeRoomPasswordNavKey) {
+                                            mainBackStack.removeLastOrNull()
+                                        }
                                     }
                                 )
                             }

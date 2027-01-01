@@ -3,6 +3,7 @@ package com.example.jsync.core.tools
 import android.util.Log
 import com.example.jsync.core.helpers.buildAssigneeEntity
 import com.example.jsync.core.helpers.buildTaskForRoom
+import com.example.jsync.core.helpers.nextLocalVersion
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.core.helpers.timeHelper
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
@@ -137,6 +138,12 @@ class TaskForRoomTools(
         isCompleted: Boolean,
         unreadDiscussionCount: Int = 0
     ): String {
+        val typeText = when (task.type) {
+            1 -> "Daily"
+            2 -> "Recurring"
+            3 -> "Long Running"
+            else -> "Task"
+        }
         val priorityText = when (task.priority) {
             0 -> "Low"
             1 -> "Medium"
@@ -151,7 +158,7 @@ class TaskForRoomTools(
         val tagsText = if (task.tags.isNotBlank()) ", Tags: ${task.tags}" else ""
         val unreadText = if (unreadDiscussionCount > 0) ", Unread messages: $unreadDiscussionCount" else ""
 
-        return "• \"${task.taskName}\" | Status: $statusText | Priority: $priorityText$dueText$contextText$tagsText$unreadText [Task ID: ${task.id}, Room ID: ${task.taskRoomId}]"
+        return "• \"${task.taskName}\" | Type: $typeText | Status: $statusText | Priority: $priorityText$dueText$contextText$tagsText$unreadText [Task ID: ${task.id}, Room ID: ${task.taskRoomId}]"
     }
 
     @Tool(description = "Creates a new TASK (not a room) inside the current active room, optionally with assignees. Never call this when the user asks to create or join a room.")
@@ -162,7 +169,7 @@ class TaskForRoomTools(
         @ToolParam(description = "Due date timestamp in milliseconds. Pass null if no due date.") dueAt: Double? = null,
         @ToolParam(description = "Task type: 1 = Daily, 2 = Recurring, 3 = Long Running.") type: Int = 1,
         @ToolParam(description = "Priority level: 0 = Low, 1 = Medium, 2 = High.") priority: Int = 1,
-        @ToolParam(description = "Whether the task is completed/done.") hasDone: Boolean = false,
+        @ToolParam(description = "Whether the task is completed/done. Ignored for Recurring (type = 2) tasks; use toggleRoomTaskCompletion instead.") hasDone: Boolean = false,
         @ToolParam(description = "Comma-separated tags associated with the task.") tags: String = "",
         @ToolParam(description = "Belongs-to date timestamp in milliseconds. Defaults to current time.") belongsToDate: Double = System.currentTimeMillis() + 0.0,
         @ToolParam(description = "Optional comma-separated user IDs to assign to this task.") assigneeIds: String = ""
@@ -205,7 +212,7 @@ class TaskForRoomTools(
                     dueAt = dueAtLong,
                     type = type,
                     priority = priority,
-                    hasDone = hasDone,
+                    hasDone = if (type == 2) false else hasDone,
                     tags = tags.trim(),
                     belongsToDate = belongsToLong
                 )
@@ -311,14 +318,14 @@ class TaskForRoomTools(
         }
     }
 
-    @Tool(description = "Updates an existing task in the current active room. Exact taskId is strictly required; never guess or use random IDs.")
+    @Tool(description = "Updates an existing task in the current active room. Exact taskId is strictly required; never guess or use random IDs. For recurring tasks (type = 2), use toggleRoomTaskCompletion instead of setting hasDone.")
     fun updateTaskForRoom(
         @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = "",
         @ToolParam(description = "Exact ID of the room task to update.") taskId: String,
         @ToolParam(description = "Optional new title/name for the task. Leave empty to keep existing.") newTaskName: String = "",
         @ToolParam(description = "Optional new context/description. Leave empty to keep existing.") newContext: String = "",
         @ToolParam(description = "Optional priority level (0 = Low, 1 = Medium, 2 = High). Pass -1 to keep existing.") priority: Int = -1,
-        @ToolParam(description = "Optional completion status. Pass null to keep existing.") hasDone: Boolean? = null,
+        @ToolParam(description = "Completion flag for Daily (1) and Long Running (3) tasks ONLY. Do NOT set for Recurring (2) tasks; call toggleRoomTaskCompletion instead.") hasDone: Boolean? = null,
         @ToolParam(description = "Optional comma-separated tags. Leave empty to keep existing.") tags: String = "",
         @ToolParam(description = "Optional due date timestamp in milliseconds. Pass 0 to keep existing.") dueAt: Double = 0.0
     ): String {
@@ -333,11 +340,15 @@ class TaskForRoomTools(
                 val (existingTask, err) = requireExistingRoomTask(taskRoomId, taskId)
                 if (err != null || existingTask == null) return@runBlocking err ?: "Error: Task not found."
 
+                if (existingTask.type == 2 && hasDone != null && hasDone != existingTask.hasDone) {
+                    return@runBlocking "Error: Recurring room task '${existingTask.taskName}' (ID: ${existingTask.id}, type = 2) cannot be marked done via hasDone. Call toggleRoomTaskCompletion(taskRoomId='${existingTask.taskRoomId}', taskId='${existingTask.id}', isDone=$hasDone) instead to create or remove the completion record for that day."
+                }
+
                 val updatedEntity = existingTask.copy(
                     taskName = if (newTaskName.isNotBlank()) newTaskName.trim() else existingTask.taskName,
                     context = if (newContext.isNotBlank()) newContext.trim() else existingTask.context,
                     priority = if (priority in 0..2) priority else existingTask.priority,
-                    hasDone = hasDone ?: existingTask.hasDone,
+                    hasDone = if (existingTask.type == 2) existingTask.hasDone else (hasDone ?: existingTask.hasDone),
                     tags = if (tags.isNotBlank()) tags.trim() else existingTask.tags,
                     dueAt = if (dueAt > 0) dueAt.toLong() else existingTask.dueAt
                 )
@@ -353,15 +364,16 @@ class TaskForRoomTools(
         }
     }
 
-    @Tool(description = "Marks an existing task in the current active room as completed or pending. Exact taskId is strictly required.")
+    @Tool(description = "Marks an existing task in the current active room as completed or pending. For recurring tasks (type = 2), creates or removes the completion record for that day instead of changing hasDone. Exact taskId is strictly required.")
     fun toggleRoomTaskCompletion(
         @ToolParam(description = "Current active room ID from the system prompt.") taskRoomId: String = "",
         @ToolParam(description = "Exact ID of the room task.") taskId: String,
-        @ToolParam(description = "True to mark completed, false to mark pending.") isDone: Boolean
+        @ToolParam(description = "True to mark completed, false to mark pending.") isDone: Boolean,
+        @ToolParam(description = "Optional completion date timestamp in milliseconds for recurring tasks. Pass 0 for today.") completionDate: Double = 0.0
     ): String {
         return try {
             val userId = requireAuthenticatedUser()
-            Log.i(TAG, "TOOL CALL: toggleRoomTaskCompletion(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskId='$taskId', isDone=$isDone, userId='$userId')")
+            Log.i(TAG, "TOOL CALL: toggleRoomTaskCompletion(taskRoomId='$taskRoomId', activeRoomId='$activeRoomId', taskId='$taskId', isDone=$isDone, completionDate=$completionDate, userId='$userId')")
             if (userId == null) {
                 val err = "Error: User is not authenticated. User ID is empty."
                 Log.w(TAG, "toggleRoomTaskCompletion aborted: $err")
@@ -378,31 +390,49 @@ class TaskForRoomTools(
                     } else {
                         markTaskForRoomCompletionUseCase.unmarkAsCompleted(existingTask)
                     }
+                    val statusLabel = if (isDone) "completed" else "pending"
+                    val response = "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) marked as $statusLabel successfully."
+                    Log.i(TAG, "TOOL SUCCESS: toggleRoomTaskCompletion -> $response")
+                    response
                 } else {
+                    val targetDateMs = timeHelper.getStartOfDay(
+                        if (completionDate > 0) completionDate.toLong() else System.currentTimeMillis()
+                    )
+                    val existingCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(existingTask.id)
                     if (isDone) {
-                        val existingCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(existingTask.id)
-                        if (existingCompletion == null) {
+                        val needsUpsert = existingCompletion == null ||
+                            existingCompletion.isDeleted ||
+                            timeHelper.getStartOfDay(existingCompletion.completionDate) != targetDateMs
+                        if (needsUpsert) {
                             addTaskCompletionForRoomUseCase.execute(
                                 TaskCompletionForRoom(
                                     taskForRoomId = existingTask.id,
                                     completedBy = userId,
-                                    completionDate = existingTask.belongsToDate,
-                                    version = 1L,
+                                    completionDate = targetDateMs,
+                                    version = if (existingCompletion != null) {
+                                        nextLocalVersion(existingCompletion.syncState, existingCompletion.version)
+                                    } else {
+                                        1L
+                                    },
+                                    isDeleted = false,
                                     syncState = SYNC_STATE.TO_BE_CREATED
                                 )
                             )
                         }
+                        val response = "Recurring room task '${existingTask.taskName}' (ID: ${existingTask.id}) completion recorded for ${timeHelper.formatDate(targetDateMs)} (hasDone left unchanged)."
+                        Log.i(TAG, "TOOL SUCCESS: toggleRoomTaskCompletion -> $response")
+                        response
                     } else {
-                        val existingCompletion = taskCompletionForRoomDao.getTaskCompletionForRoomById(existingTask.id)
-                        if (existingCompletion != null) {
+                        if (existingCompletion != null && !existingCompletion.isDeleted) {
                             deleteTaskCompletionForRoomUseCase.execute(existingCompletion)
+                            val response = "Recurring room task '${existingTask.taskName}' (ID: ${existingTask.id}) completion removed successfully."
+                            Log.i(TAG, "TOOL SUCCESS: toggleRoomTaskCompletion -> $response")
+                            response
+                        } else {
+                            "Recurring room task '${existingTask.taskName}' (ID: ${existingTask.id}) has no active completion to remove."
                         }
                     }
                 }
-                val statusLabel = if (isDone) "completed" else "pending"
-                val response = "Room task '${existingTask.taskName}' (ID: ${existingTask.id}) marked as $statusLabel successfully."
-                Log.i(TAG, "TOOL SUCCESS: toggleRoomTaskCompletion -> $response")
-                response
             }
         } catch (e: Exception) {
             Log.e(TAG, "toggleRoomTaskCompletion error", e)

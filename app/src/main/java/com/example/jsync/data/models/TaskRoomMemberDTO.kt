@@ -8,5 +8,6 @@ data class TaskRoomMemberDTO(
     val taskRoomId: String,
     val isAdmin: Boolean = false,
     val version: Long = 1L,
-    val removedOn: Long? = null
+    val removedOn: Long? = null,
+    val joinedAt: Long
 )

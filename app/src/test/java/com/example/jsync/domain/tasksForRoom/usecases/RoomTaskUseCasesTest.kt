@@ -86,12 +86,14 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("user1", "room1") } returns TaskRoomMember(
             memberId = "user1",
             taskRoomId = "room1",
-            isAdmin = true
+            isAdmin = true,
+            joinedAt = 1000L
         )
         coEvery { taskRoomMemberDao.getMember("u2", "room1") } returns TaskRoomMember(
             memberId = "u2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
 
         mockkStatic("androidx.room.RoomDatabaseKt")
@@ -176,7 +178,8 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("member2", "room1") } returns TaskRoomMember(
             memberId = "member2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
         coEvery { taskRoomSettingsDao.getSettingsForRoom("room1") } returns TaskRoomSettings(
             taskRoomId = "room1",
@@ -201,7 +204,8 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("member2", "room1") } returns TaskRoomMember(
             memberId = "member2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
         coEvery { taskRoomSettingsDao.getSettingsForRoom("room1") } returns TaskRoomSettings(
             taskRoomId = "room1",
@@ -265,7 +269,8 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("member2", "room1") } returns TaskRoomMember(
             memberId = "member2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
         coEvery { taskRoomSettingsDao.getSettingsForRoom("room1") } returns TaskRoomSettings(
             taskRoomId = "room1",
@@ -328,7 +333,8 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("member2", "room1") } returns TaskRoomMember(
             memberId = "member2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
         coEvery { taskRoomSettingsDao.getSettingsForRoom("room1") } returns TaskRoomSettings(
             taskRoomId = "room1",
@@ -351,7 +357,8 @@ class RoomTaskUseCasesTest {
         coEvery { taskRoomMemberDao.getMember("member2", "room1") } returns TaskRoomMember(
             memberId = "member2",
             taskRoomId = "room1",
-            isAdmin = false
+            isAdmin = false,
+            joinedAt = 1000L
         )
         coEvery { taskRoomSettingsDao.getSettingsForRoom("room1") } returns TaskRoomSettings(
             taskRoomId = "room1",
@@ -384,7 +391,8 @@ class RoomTaskUseCasesTest {
             memberId = "removed2",
             taskRoomId = "room1",
             isAdmin = true,
-            removedOn = 12345L
+            removedOn = 12345L,
+            joinedAt = 1000L
         )
 
         val useCase = MarkTaskForRoomCompletionUseCase(

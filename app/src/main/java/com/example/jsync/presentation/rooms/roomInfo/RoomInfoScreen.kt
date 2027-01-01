@@ -22,16 +22,16 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,7 +73,8 @@ import org.koin.androidx.compose.koinViewModel
 fun RoomInfoScreen(
     roomId: String,
     viewModel: RoomInfoViewModel = koinViewModel(),
-    onBack: () -> Unit = {}
+    onBack: () -> Unit = {},
+    onChangePasswordClicked: (String) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -81,9 +82,21 @@ fun RoomInfoScreen(
 
     var showLeaveDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var pendingMemberAction by remember { mutableStateOf<Pair<MemberActionType, RoomMemberUiModel>?>(null) }
 
     LaunchedEffect(roomId) {
         viewModel.loadRoomInfo(roomId)
+    }
+
+    LaunchedEffect(uiState.actionMessage, uiState.error) {
+        uiState.actionMessage?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearMessages()
+        }
+        uiState.error?.let {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+            viewModel.clearMessages()
+        }
     }
 
     LaunchedEffect(uiState.isRoomDeletedOrLeft) {
@@ -142,6 +155,9 @@ fun RoomInfoScreen(
                 }
             } else {
                 val isCreator = uiState.currentUserId.isNotBlank() && uiState.currentUserId == room.creatorId
+                val isCurrentUserAdmin = isCreator || uiState.members.any {
+                    it.member.memberId == uiState.currentUserId && it.member.isAdmin
+                }
 
                 Column(
                     modifier = Modifier
@@ -207,44 +223,16 @@ fun RoomInfoScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            // Password / Credentials
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Room Password", fontSize = 12.sp, color = Color.Gray)
+                            if (isCreator) {
+                                TextButton(
+                                    onClick = { onChangePasswordClicked(room.id) },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
                                     Text(
-                                        text = if (uiState.isPasswordVisible) {
-                                            room.password.ifBlank { "(No Password)" }
-                                        } else {
-                                            "••••••••"
-                                        },
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        text = "Change Room Password",
+                                        color = blue80,
+                                        fontWeight = FontWeight.Medium
                                     )
-                                }
-                                Row {
-                                    IconButton(onClick = { viewModel.togglePasswordVisibility() }) {
-                                        Icon(
-                                            imageVector = if (uiState.isPasswordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                            contentDescription = "Toggle Password Visibility"
-                                        )
-                                    }
-                                    IconButton(onClick = {
-                                        val creds = "Room ID: ${room.id}\nPassword: ${room.password}"
-                                        clipboardManager.setText(AnnotatedString(creds))
-                                        Toast.makeText(context, "Credentials copied", Toast.LENGTH_SHORT).show()
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Key,
-                                            contentDescription = "Copy Credentials",
-                                            tint = blue80
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -359,7 +347,7 @@ fun RoomInfoScreen(
                                             }
                                         }
 
-                                        Row {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
                                             if (memberUi.member.memberId == room.creatorId) {
                                                 Text(
                                                     text = "Creator",
@@ -375,6 +363,61 @@ fun RoomInfoScreen(
                                                     color = Color.Green
                                                 )
                                             }
+
+                                            val showMemberMenu = when {
+                                                isCreator -> memberUi.member.memberId != room.creatorId
+                                                isCurrentUserAdmin -> !memberUi.member.isAdmin && memberUi.member.memberId != room.creatorId
+                                                else -> false
+                                            }
+
+                                            if (showMemberMenu) {
+                                                var menuExpanded by remember { mutableStateOf(false) }
+                                                Box {
+                                                    IconButton(
+                                                        onClick = { menuExpanded = true },
+                                                        enabled = !uiState.isActionInProgress
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.MoreVert,
+                                                            contentDescription = "Member Options"
+                                                        )
+                                                    }
+                                                    DropdownMenu(
+                                                        expanded = menuExpanded,
+                                                        onDismissRequest = { menuExpanded = false }
+                                                    ) {
+                                                        if (memberUi.member.isAdmin) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("Demote from Admin") },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                    pendingMemberAction = MemberActionType.DEMOTE_ADMIN to memberUi
+                                                                }
+                                                            )
+                                                        } else {
+                                                            DropdownMenuItem(
+                                                                text = { Text("Promote to Admin") },
+                                                                onClick = {
+                                                                    menuExpanded = false
+                                                                    pendingMemberAction = MemberActionType.PROMOTE_ADMIN to memberUi
+                                                                }
+                                                            )
+                                                        }
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    text = "Remove from Group",
+                                                                    color = MaterialTheme.colorScheme.error
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                menuExpanded = false
+                                                                pendingMemberAction = MemberActionType.REMOVE_MEMBER to memberUi
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -382,62 +425,79 @@ fun RoomInfoScreen(
                         }
                     }
 
-                    // Room Settings Section
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                        ) {
-                            Text(
-                                text = "Room Settings",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold
+                    // Room Settings Section (Visible only to Admins)
+                    if (isCurrentUserAdmin) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp)
                             ) {
                                 Text(
-                                    text = "Allow members to create tasks",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
+                                    text = "Room Settings",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold
                                 )
-                                Switch(
-                                    checked = uiState.allowMembersToCreateTasks,
-                                    onCheckedChange = { viewModel.setAllowMembersToCreateTasks(it) },
-                                    colors = SwitchDefaults.colors(checkedThumbColor = blue80)
-                                )
-                            }
+                                Spacer(modifier = Modifier.height(12.dp))
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Allow members to create tasks",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = uiState.allowMembersToCreateTasks,
+                                        onCheckedChange = { viewModel.setAllowMembersToCreateTasks(it) },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = blue80)
+                                    )
+                                }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Allow members to assign tasks",
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Switch(
-                                    checked = uiState.allowMembersToAssignTasks,
-                                    onCheckedChange = { viewModel.setAllowMembersToAssignTasks(it) },
-                                    colors = SwitchDefaults.colors(checkedThumbColor = blue80)
-                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Allow members to assign tasks",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Switch(
+                                        checked = uiState.allowMembersToAssignTasks,
+                                        onCheckedChange = { viewModel.setAllowMembersToAssignTasks(it) },
+                                        colors = SwitchDefaults.colors(checkedThumbColor = blue80)
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                Button(
+                                    onClick = { viewModel.updateRoomSettings(room.id) },
+                                    enabled = uiState.hasSettingsChanged && !uiState.isActionInProgress,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = blue80,
+                                        contentColor = Color.White
+                                    )
+                                ) {
+                                    Text(text = "Update", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -532,4 +592,59 @@ fun RoomInfoScreen(
             }
         )
     }
+
+    // Member Action Confirmation Dialog
+    pendingMemberAction?.let { (actionType, targetMember) ->
+        val memberName = targetMember.user?.name?.ifBlank { null } ?: "this member"
+        val (title, message) = when (actionType) {
+            MemberActionType.PROMOTE_ADMIN ->
+                "Promote to Admin?" to "Are you sure you want to promote $memberName to Admin?"
+            MemberActionType.DEMOTE_ADMIN ->
+                "Demote from Admin?" to "Are you sure you want to remove Admin privileges from $memberName?"
+            MemberActionType.REMOVE_MEMBER ->
+                "Remove from Group?" to "Are you sure you want to remove $memberName from this group?"
+        }
+
+        AlertDialog(
+            onDismissRequest = { pendingMemberAction = null },
+            title = { Text(text = title) },
+            text = { Text(text = message) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingMemberAction = null
+                        when (actionType) {
+                            MemberActionType.PROMOTE_ADMIN ->
+                                viewModel.promoteToAdmin(roomId, targetMember.member)
+                            MemberActionType.DEMOTE_ADMIN ->
+                                viewModel.demoteFromAdmin(roomId, targetMember.member)
+                            MemberActionType.REMOVE_MEMBER ->
+                                viewModel.removeMemberFromRoom(roomId, targetMember.member)
+                        }
+                    }
+                ) {
+                    Text(
+                        text = "Proceed",
+                        color = if (actionType == MemberActionType.REMOVE_MEMBER) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            blue80
+                        },
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingMemberAction = null }) {
+                    Text(text = "Cancel")
+                }
+            }
+        )
+    }
+}
+
+private enum class MemberActionType {
+    PROMOTE_ADMIN,
+    DEMOTE_ADMIN,
+    REMOVE_MEMBER
 }

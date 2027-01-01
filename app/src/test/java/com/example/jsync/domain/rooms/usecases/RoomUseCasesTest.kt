@@ -2,6 +2,7 @@ package com.example.jsync.domain.rooms.usecases
 
 import com.example.jsync.core.helpers.TokenAuthenticator
 import com.example.jsync.data.models.JoinMemberMessage
+import com.example.jsync.data.models.JoinRoomTaskCompletionItemDTO
 import com.example.jsync.data.models.JoinRoomTaskItemDTO
 import com.example.jsync.data.models.JoinRoomsResponseDTO
 import com.example.jsync.data.models.JoinTaskRoomDTO
@@ -9,6 +10,7 @@ import com.example.jsync.data.models.RoomMemberWithUserInfoDTO
 import com.example.jsync.data.models.RoomUnreadCount
 import com.example.jsync.data.models.TaskRoomDTO
 import com.example.jsync.data.models.TaskRoomMemberDTO
+import com.example.jsync.data.models.UnifiedSyncDataDTO
 import com.example.jsync.data.models.UserSchemaDTO
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.Daos.TaskAssigneeForRoomDao
@@ -27,6 +29,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -91,16 +94,19 @@ class RoomUseCasesTest {
     @Test
     fun joinRoom_whenServerReturnsRoomDetails_persistsRoomMembersUsersTasksAndDeletesDeletedTasks() = runTest {
         val response = JoinRoomsResponseDTO(
-            roomInfo = TaskRoomDTO(id = "r1", creatorId = "u1", title = "Joined Room", password = "pw"),
+            roomInfo = TaskRoomDTO(id = "r1", creatorId = "u1", title = "Joined Room", password = "hashed-server-password"),
             members = listOf(
                 RoomMemberWithUserInfoDTO(
-                    roomMemberInfo = TaskRoomMemberDTO(memberId = "u2", taskRoomId = ""),
+                    roomMemberInfo = TaskRoomMemberDTO(memberId = "u2", taskRoomId = "", joinedAt = 1000L),
                     userInfo = UserSchemaDTO(id = "u2", name = "Bob", email = "bob@test.com")
                 )
             ),
             tasks = listOf(
                 JoinRoomTaskItemDTO(id = "t1", taskRoomId = "r1", taskName = "Active Task", isDeleted = false),
                 JoinRoomTaskItemDTO(id = "t2", taskRoomId = "r1", taskName = "Deleted Task", isDeleted = true)
+            ),
+            taskCompletions = listOf(
+                JoinRoomTaskCompletionItemDTO(taskForRoomId = "t2", isDeleted = true)
             )
         )
         coEvery { roomsRepository.joinRoom(any()) } returns Result.success(response)
@@ -110,14 +116,175 @@ class RoomUseCasesTest {
             taskForRoomDao, taskCompletionForRoomDao, taskAssigneeForRoomDao,
             taskRoomSettingsDao, tokenAuthenticator
         )
-        val result = useCase.execute(JoinTaskRoomDTO(roomId = "r1", password = "pw"))
+        val result = useCase.execute(JoinTaskRoomDTO(roomId = "r1", password = "entered-password"))
 
         assertTrue(result.isSuccess)
-        coVerify { taskRoomDao.upsertTaskRoom(match { it.id == "r1" && it.syncState == SYNC_STATE.SYNCED }) }
+        assertEquals("entered-password", result.getOrNull()?.password)
+        coVerify {
+            taskRoomDao.upsertTaskRoom(
+                match { it.id == "r1" && it.password == "entered-password" && it.syncState == SYNC_STATE.SYNCED }
+            )
+        }
         coVerify { taskRoomMemberDao.upsertMember(match { it.memberId == "u2" && it.taskRoomId == "r1" }) }
         coVerify { roomUserDao.upsertUser(match { it.userId == "u2" && it.name == "Bob" }) }
         coVerify { taskForRoomDao.upsertTaskForRoom(match { it.id == "t1" && it.syncState == SYNC_STATE.SYNCED }) }
         coVerify { taskForRoomDao.deleteTaskForRoomById("t2") }
+        coVerify { taskCompletionForRoomDao.deleteTaskCompletionForRoomById("t2") }
+    }
+
+    @Test
+    fun joinRoomsResponseAndUnifiedSyncDto_deserializeRealServerJsonWithoutCompletionId() {
+        val json = Json { ignoreUnknownKeys = true }
+
+        val joinJson = """
+            {
+              "room_info": {
+                "id": "room-001",
+                "creatorId": "user-001",
+                "title": "Project Team",
+                "password": ""
+              },
+              "taskCompletions": [
+                {
+                  "taskId": "room-task-001",
+                  "completionDate": 1799000000000,
+                  "completedBy": "user-001",
+                  "isDeleted": false,
+                  "version": 1
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsedJoin = json.decodeFromString<JoinRoomsResponseDTO>(joinJson)
+        assertEquals(1, parsedJoin.taskCompletions.size)
+        assertEquals("room-task-001", parsedJoin.taskCompletions[0].taskForRoomId)
+        assertEquals("", parsedJoin.taskCompletions[0].id)
+
+        val syncJson = """
+            {
+              "personalData": {
+                "tasks": [
+                  {
+                    "id": "task-001",
+                    "taskName": "Review project plan",
+                    "userId": "user-001",
+                    "dueAt": 1800000000000,
+                    "type": 1,
+                    "priority": 2,
+                    "color": 3,
+                    "hasDone": false,
+                    "tags": "work",
+                    "updatedAt": 1799000000000,
+                    "belongsToDate": 1800000000000,
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "taskCompletions": [
+                  {
+                    "taskId": "task-001",
+                    "completionDate": 1799000000000,
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "maxSeq": 1
+              },
+              "roomData": {
+                "rooms": [
+                  {
+                    "id": "room-001",
+                    "creatorId": "user-001",
+                    "title": "Project Team",
+                    "password": "",
+                    "updatedAt": 1799000000000,
+                    "createdAt": 1798000000000,
+                    "version": 1,
+                    "isDeleted": false,
+                    "settings": {
+                      "allowMembersToCreateTasks": false,
+                      "allowMembersToAssignTasks": false,
+                      "version": 1
+                    }
+                  }
+                ],
+                "tasksForRoom": [
+                  {
+                    "id": "room-task-001",
+                    "roomId": "room-001",
+                    "taskName": "Prepare agenda",
+                    "context": "",
+                    "createdBy": "user-001",
+                    "dueAt": null,
+                    "type": 1,
+                    "priority": 1,
+                    "color": 2,
+                    "hasDone": false,
+                    "tags": "meeting",
+                    "updatedAt": 1799000000000,
+                    "version": 1,
+                    "belongsToDate": 1800000000000,
+                    "isDeleted": false
+                  }
+                ],
+                "taskCompletionsForRoom": [
+                  {
+                    "taskId": "room-task-001",
+                    "completionDate": 1799000000000,
+                    "completedBy": "user-001",
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "roomMembers": [
+                  {
+                    "room_member_info": {
+                      "memberId": "user-001",
+                      "taskRoomId": "room-001",
+                      "isAdmin": true,
+                      "version": 1,
+                      "joinedAt": 1798000000000,
+                      "removedOn": null
+                    },
+                    "user_info": {
+                      "id": "user-001",
+                      "name": "Alex Example",
+                      "email": "alex@example.com",
+                      "profile": null
+                    }
+                  }
+                ],
+                "taskAssignments": [
+                  {
+                    "roomId": "room-001",
+                    "taskForRoomId": "room-task-001",
+                    "assigneeId": "user-001",
+                    "assignerId": "user-001",
+                    "assignedAt": 1799000000000,
+                    "version": 1
+                  }
+                ],
+                "taskDiscussionMessages": [
+                  {
+                    "id": "message-001",
+                    "taskForRoomId": "room-task-001",
+                    "memberId": "user-001",
+                    "message": "I’ll prepare the agenda.",
+                    "createdAt": 1799000000000,
+                    "updatedAt": 1799000000000,
+                    "isDeleted": false,
+                    "version": 1
+                  }
+                ],
+                "maxSeq": 1
+              },
+              "maxSeq": 1
+            }
+        """.trimIndent()
+        val parsedSync = json.decodeFromString<UnifiedSyncDataDTO>(syncJson)
+        assertEquals(1L, parsedSync.maxSeq)
+        assertEquals(1798000000000L, parsedSync.roomData.roomMembers[0].roomMemberInfo.joinedAt)
+        assertEquals("room-task-001", parsedSync.roomData.taskCompletionsForRoom[0].taskForRoomId)
     }
 
     @Test
@@ -125,7 +292,7 @@ class RoomUseCasesTest {
         val useCase = JoinMemberInRoomUseCase(taskRoomMemberDao, roomUserDao)
         val message = JoinMemberMessage(
             taskRoomId = "r1",
-            member = TaskRoomMemberDTO(memberId = "u3", taskRoomId = ""),
+            member = TaskRoomMemberDTO(memberId = "u3", taskRoomId = "", joinedAt = 1000L),
             user = UserSchemaDTO(id = "u3", name = "Carol", email = "carol@test.com")
         )
 

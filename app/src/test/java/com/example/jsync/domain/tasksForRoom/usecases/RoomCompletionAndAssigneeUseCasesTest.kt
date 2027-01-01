@@ -66,8 +66,8 @@ class RoomCompletionAndAssigneeUseCasesTest {
 
         every { dataStore.userId } returns flowOf("u1")
         coEvery { taskRoomDao.getTaskRoomById("room1") } returns TaskRoom(id = "room1", creatorId = "u1", title = "Room")
-        coEvery { taskRoomMemberDao.getMember("u1", "room1") } returns TaskRoomMember("u1", "room1", isAdmin = true)
-        coEvery { taskRoomMemberDao.getMember("u2", "room1") } returns TaskRoomMember("u2", "room1", isAdmin = false)
+        coEvery { taskRoomMemberDao.getMember("u1", "room1") } returns TaskRoomMember("u1", "room1", isAdmin = true, joinedAt = 1000L)
+        coEvery { taskRoomMemberDao.getMember("u2", "room1") } returns TaskRoomMember("u2", "room1", isAdmin = false, joinedAt = 1000L)
     }
 
     @Test

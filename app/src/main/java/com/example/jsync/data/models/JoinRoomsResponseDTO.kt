@@ -52,7 +52,7 @@ data class JoinRoomTaskItemDTO(
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class JoinRoomTaskCompletionItemDTO(
-    val id: String,
+    val id: String = "",
     @JsonNames("taskId", "taskForRoomId")
     val taskForRoomId: String = "",
     val taskRoomId: String = "",

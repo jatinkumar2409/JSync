@@ -99,6 +99,12 @@ val domainModule = module {
         com.example.jsync.domain.rooms.usecases.JoinRoomUseCase(get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
     single {
+        com.example.jsync.domain.rooms.usecases.ChangeRoomPasswordUseCase(get())
+    }
+    single {
+        com.example.jsync.domain.rooms.usecases.VerifyAndResetRoomPasswordUseCase(get())
+    }
+    single {
         com.example.jsync.domain.rooms.usecases.JoinMemberInRoomUseCase(get(), get())
     }
     single {

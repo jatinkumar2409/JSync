@@ -12,7 +12,7 @@ import com.example.jsync.data.models.AuthTokens
 import com.example.jsync.data.models.EmailVerificationException
 import com.example.jsync.data.models.UnifiedSyncDataDTO
 import com.example.jsync.data.models.VerificationSuccessResponse
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.data.room.Daos.RoomUserDao
 import com.example.jsync.data.room.JSyncDatabase
 import com.example.jsync.data.room.entities.SYNC_STATE
@@ -165,7 +165,7 @@ class AuthUseCasesTest {
     @Test
     fun sendVerificationToken_whenEmailValid_callsRepoWithEmailVerificationPurpose() = runTest {
         coEvery {
-            emailVerificationRepo.sendVerification(VerificationTokenPurpose.EMAIL_VERIFICATION, "alice@b.com")
+            emailVerificationRepo.sendVerification(VerificationTokenIntent.EMAIL_VERIFICATION, "alice@b.com")
         } returns Result.success(VerificationSuccessResponse(success = true))
 
         val useCase = SendVerificationTokenAndCreateAccountUseCase(
@@ -175,7 +175,7 @@ class AuthUseCasesTest {
 
         assertTrue(result.isSuccess)
         coVerify {
-            emailVerificationRepo.sendVerification(VerificationTokenPurpose.EMAIL_VERIFICATION, "alice@b.com")
+            emailVerificationRepo.sendVerification(VerificationTokenIntent.EMAIL_VERIFICATION, "alice@b.com")
         }
     }
 
@@ -385,22 +385,22 @@ class AuthUseCasesTest {
     @Test
     fun getVerificationToken_whenEmailValid_callsRepoWithPurpose() = runTest {
         coEvery {
-            emailVerificationRepo.sendVerification(VerificationTokenPurpose.PASSWORD_RESET, "alice@b.com")
+            emailVerificationRepo.sendVerification(VerificationTokenIntent.ACCOUNT_PASSWORD_RESET, "alice@b.com")
         } returns Result.success(VerificationSuccessResponse(success = true))
 
         val useCase = GetVerificationTokenUseCase(emailVerificationRepo)
-        val result = useCase.execute("  alice@b.com  ", VerificationTokenPurpose.PASSWORD_RESET)
+        val result = useCase.execute("  alice@b.com  ", VerificationTokenIntent.ACCOUNT_PASSWORD_RESET)
 
         assertTrue(result.isSuccess)
         coVerify {
-            emailVerificationRepo.sendVerification(VerificationTokenPurpose.PASSWORD_RESET, "alice@b.com")
+            emailVerificationRepo.sendVerification(VerificationTokenIntent.ACCOUNT_PASSWORD_RESET, "alice@b.com")
         }
     }
 
     @Test
     fun getVerificationToken_whenEmailInvalid_failsWithoutCallingRepo() = runTest {
         val useCase = GetVerificationTokenUseCase(emailVerificationRepo)
-        val result = useCase.execute("bad-email", VerificationTokenPurpose.EMAIL_VERIFICATION)
+        val result = useCase.execute("bad-email", VerificationTokenIntent.EMAIL_VERIFICATION)
 
         assertTrue(result.isFailure)
         coVerify(exactly = 0) { emailVerificationRepo.sendVerification(any(), any()) }

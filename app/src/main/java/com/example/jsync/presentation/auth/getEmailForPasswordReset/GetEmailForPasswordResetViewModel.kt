@@ -2,7 +2,7 @@ package com.example.jsync.presentation.auth.getEmailForPasswordReset
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.domain.auth.usecases.GetVerificationTokenUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +56,7 @@ class GetEmailForPasswordResetViewModel(
         viewModelScope.launch {
             val result = getVerificationTokenUseCase.execute(
                 email = trimmedEmail,
-                purpose = VerificationTokenPurpose.PASSWORD_RESET,
+                purpose = VerificationTokenIntent.ACCOUNT_PASSWORD_RESET,
             )
             result.fold(
                 onSuccess = { response ->

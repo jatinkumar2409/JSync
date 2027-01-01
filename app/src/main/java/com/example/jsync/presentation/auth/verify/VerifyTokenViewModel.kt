@@ -3,7 +3,7 @@ package com.example.jsync.presentation.auth.verify
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.jsync.core.helpers.TemporaryAuthState
-import com.example.jsync.data.models.VerificationTokenPurpose
+import com.example.jsync.data.models.VerificationTokenIntent
 import com.example.jsync.domain.auth.usecases.SendVerificationTokenAndCreateAccountUseCase
 import com.example.jsync.domain.auth.usecases.VerifyTokenAndChangePasswordUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,9 +27,10 @@ data class VerifyTokenUiState(
     val isTokenComplete: Boolean
         get() = token.length == TOKEN_LENGTH
 
-    fun canSubmit(purpose: VerificationTokenPurpose): Boolean = when (purpose) {
-        VerificationTokenPurpose.EMAIL_VERIFICATION -> isTokenComplete && !isSubmitting
-        VerificationTokenPurpose.PASSWORD_RESET ->
+    fun canSubmit(purpose: VerificationTokenIntent): Boolean = when (purpose) {
+        VerificationTokenIntent.EMAIL_VERIFICATION -> isTokenComplete && !isSubmitting
+        VerificationTokenIntent.ACCOUNT_PASSWORD_RESET,
+        VerificationTokenIntent.ROOM_PASSWORD_RESET ->
             isTokenComplete && password.isNotBlank() && confirmPassword.isNotBlank() && !isSubmitting
     }
 
@@ -89,14 +90,14 @@ class VerifyTokenViewModel(
         _uiState.update { it.copy(isConfirmPasswordVisible = !it.isConfirmPasswordVisible) }
     }
 
-    fun clearTemporaryAuthData(purpose: VerificationTokenPurpose) {
-        if (purpose == VerificationTokenPurpose.EMAIL_VERIFICATION) {
+    fun clearTemporaryAuthData(purpose: VerificationTokenIntent) {
+        if (purpose == VerificationTokenIntent.EMAIL_VERIFICATION) {
             temporaryAuthState.clear()
         }
     }
 
     fun submit(
-        purpose: VerificationTokenPurpose,
+        purpose: VerificationTokenIntent,
         onSuccess: () -> Unit = {},
     ) {
         if (_uiState.value.isSubmitting) return
@@ -110,7 +111,7 @@ class VerifyTokenViewModel(
 
         var passwordErr: String? = null
         var confirmErr: String? = null
-        if (purpose == VerificationTokenPurpose.PASSWORD_RESET) {
+        if (purpose == VerificationTokenIntent.ACCOUNT_PASSWORD_RESET) {
             passwordErr = when {
                 state.password.isBlank() -> "Password cannot be empty"
                 state.password.length < MIN_PASSWORD_LENGTH -> "Password must be at least $MIN_PASSWORD_LENGTH characters"
@@ -135,7 +136,7 @@ class VerifyTokenViewModel(
         }
 
         when (purpose) {
-            VerificationTokenPurpose.EMAIL_VERIFICATION -> {
+            VerificationTokenIntent.EMAIL_VERIFICATION -> {
                 val name = temporaryAuthState.getName()
                 val email = temporaryAuthState.getEmail()
                 val password = temporaryAuthState.getPassword()
@@ -190,7 +191,7 @@ class VerifyTokenViewModel(
                 }
             }
 
-            VerificationTokenPurpose.PASSWORD_RESET -> {
+            VerificationTokenIntent.ACCOUNT_PASSWORD_RESET -> {
                 _uiState.update {
                     it.copy(
                         isSubmitting = true,
@@ -239,6 +240,8 @@ class VerifyTokenViewModel(
                     )
                 }
             }
+
+            VerificationTokenIntent.ROOM_PASSWORD_RESET -> Unit
         }
     }
 

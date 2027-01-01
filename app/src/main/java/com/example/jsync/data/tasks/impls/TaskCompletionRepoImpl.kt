@@ -32,7 +32,7 @@ class TaskCompletionRepoImpl(
     private val tokenAuthenticator: TokenAuthenticator,
     private val prefDatastore: prefDatastore
 ) : TaskCompletionRepo {
-    private val client = GetClient.getClient(connectionTimeout = 30_000L, requestTimeout = 30_000L, socketTimeout = 60_000L)
+    private val client = GetClient.getClient(connectionTimeout = 50_000L, requestTimeout = 50_000L, socketTimeout = 80_000L)
 
     override suspend fun addTaskCompletionToServer(taskCompletion: TaskCompletionDTO): Result<Boolean> {
         return try {

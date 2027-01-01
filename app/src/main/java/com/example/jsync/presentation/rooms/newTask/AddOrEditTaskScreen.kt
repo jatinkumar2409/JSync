@@ -40,6 +40,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,7 +64,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -195,7 +195,7 @@ fun AddOrEditTaskScreen(
                     enabled = uiState.canAddTask,
                     placeholder = { Text("What needs to be done?") },
                     label = { Text("Task Name") },
-                    textStyle = TextStyle(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -211,7 +211,7 @@ fun AddOrEditTaskScreen(
                     enabled = uiState.canAddTask,
                     placeholder = { Text("Add additional details or context...") },
                     label = { Text("Context & Description") },
-                    textStyle = TextStyle(fontSize = 15.sp),
+                    textStyle = LocalTextStyle.current.copy(fontSize = 15.sp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(110.dp),

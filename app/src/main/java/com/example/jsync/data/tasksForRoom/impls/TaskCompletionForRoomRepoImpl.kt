@@ -19,9 +19,9 @@ class TaskCompletionForRoomRepoImpl(
 ) : TaskCompletionForRoomRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 30_000L,
-        requestTimeout = 30_000L,
-        socketTimeout = 30_000L
+        connectionTimeout = 50_000L,
+        requestTimeout = 50_000L,
+        socketTimeout = 50_000L
     )
 
     override suspend fun addTaskCompletionForRoom(
