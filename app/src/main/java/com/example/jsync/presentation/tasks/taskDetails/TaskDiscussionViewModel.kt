@@ -9,6 +9,7 @@ import com.example.jsync.data.room.Daos.TaskForRoomDiscussionMessageDao
 import com.example.jsync.data.room.entities.RoomUser
 import com.example.jsync.data.room.entities.SYNC_STATE
 import com.example.jsync.data.room.entities.TaskForRoomDiscussionMessage
+import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomDiscussionMessageRepository
 import com.example.jsync.domain.tasksForRoom.usecases.AddTaskForRoomDiscussionMessageUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.DeleteTaskForRoomDiscussionMessageUseCase
 import com.example.jsync.domain.tasksForRoom.usecases.RetryTaskDiscussionMessageForRoomUseCase
@@ -54,6 +55,7 @@ class TaskDiscussionViewModel(
     private val updateTaskForRoomDiscussionMessageUseCase: UpdateTaskForRoomDiscussionMessageUseCase,
     private val deleteTaskForRoomDiscussionMessageUseCase: DeleteTaskForRoomDiscussionMessageUseCase,
     private val retryTaskDiscussionMessageForRoomUseCase: RetryTaskDiscussionMessageForRoomUseCase,
+    private val discussionMessageRepository: TaskForRoomDiscussionMessageRepository,
     private val prefDatastore: prefDatastore
 ) : ViewModel() {
 
@@ -71,6 +73,9 @@ class TaskDiscussionViewModel(
 
     private val _errorFlow = MutableSharedFlow<String>()
     val errorFlow: SharedFlow<String> = _errorFlow.asSharedFlow()
+
+    private val _messageFlow = MutableSharedFlow<String>()
+    val messageFlow: SharedFlow<String> = _messageFlow.asSharedFlow()
 
     private val rawMessages = _taskForRoomId.flatMapLatest { taskId ->
         if (taskId.isBlank()) flowOf(emptyList())
@@ -187,6 +192,20 @@ class TaskDiscussionViewModel(
                 Log.e("TaskDiscussionVM", "Error retrying message sync: ${e.message}", e)
                 _errorFlow.emit(e.message ?: "Message sync failed")
             }
+        }
+    }
+
+    fun reportDiscussionMessage(message: TaskForRoomDiscussionMessage) {
+        viewModelScope.launch(Dispatchers.IO) {
+            discussionMessageRepository.reportDiscussionMessage(message.id).fold(
+                onSuccess = {
+                    _messageFlow.emit("Message reported")
+                },
+                onFailure = { error ->
+                    Log.e("TaskDiscussionVM", "Error reporting discussion message: ${error.message}", error)
+                    _errorFlow.emit(error.message ?: "Failed to report message")
+                }
+            )
         }
     }
 }

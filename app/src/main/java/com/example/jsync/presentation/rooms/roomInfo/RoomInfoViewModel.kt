@@ -17,6 +17,7 @@ import com.example.jsync.data.room.entities.TaskRoom
 import com.example.jsync.data.room.entities.TaskRoomMember
 import com.example.jsync.data.room.entities.TaskRoomSettings
 import com.example.jsync.domain.rooms.repos.RoomsRepository
+import com.example.jsync.domain.rooms.usecases.RemoveAndBlockUserUseCase
 import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class RoomInfoViewModel(
     private val prefDatastore: prefDatastore,
     private val taskForRoomRepo: TaskForRoomRepository,
     private val roomsRepository: RoomsRepository,
+    private val removeAndBlockUserUseCase: RemoveAndBlockUserUseCase,
     private val tokenAuthenticator: TokenAuthenticator,
     private val syncSchedular: SyncSchedular
 ) : ViewModel() {
@@ -246,6 +248,26 @@ class RoomInfoViewModel(
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(isActionInProgress = false, error = error.message ?: "Failed to remove member")
+                    }
+                }
+            )
+        }
+    }
+
+    fun removeAndBlockMemberFromRoom(roomId: String, member: TaskRoomMember) {
+        viewModelScope.launch {
+            if (_uiState.value.isActionInProgress) return@launch
+            _uiState.update { it.copy(isActionInProgress = true, error = null, actionMessage = null) }
+
+            removeAndBlockUserUseCase.execute(roomId = roomId, member = member).fold(
+                onSuccess = {
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, actionMessage = "Member removed and blocked from room")
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(isActionInProgress = false, error = error.message ?: "Failed to remove and block member")
                     }
                 }
             )

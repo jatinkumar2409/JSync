@@ -13,3 +13,10 @@ data class TaskForRoomDiscussionMessageDTO(
     val isDeleted: Boolean = false,
     val version: Long = 1L
 )
+
+@Serializable
+data class ReportDiscussionMessageResponse(
+    val success: Boolean,
+    val messageId: String,
+    val reportCount: Int
+)

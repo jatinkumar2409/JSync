@@ -28,5 +28,6 @@ interface RoomsRepository {
     suspend fun leaveGroup(roomId: String): Result<Boolean>
     suspend fun deleteGroup(roomId: String): Result<Boolean>
     suspend fun removeMemberFromRoom(roomId: String, memberId: String): Result<Boolean>
+    suspend fun removeMemberAndBlockFromRoom(roomId: String, memberId: String): Result<Boolean>
     suspend fun removeAsAdmin(roomId: String, memberId: String): Result<Boolean>
 }

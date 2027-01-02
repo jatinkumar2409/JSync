@@ -107,6 +107,7 @@ dependencies {
     implementation(libs.firebase.analytics)
     implementation(libs.firebase.crashlytics)
     implementation(libs.firebase.crashlytics.ndk)
+    implementation(libs.firebase.remote.config)
     implementation(libs.kizitonwose.calendar.compose)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
 }

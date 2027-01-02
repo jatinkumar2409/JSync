@@ -415,6 +415,18 @@ fun RoomInfoScreen(
                                                                 pendingMemberAction = MemberActionType.REMOVE_MEMBER to memberUi
                                                             }
                                                         )
+                                                        DropdownMenuItem(
+                                                            text = {
+                                                                Text(
+                                                                    text = "Remove and Block",
+                                                                    color = MaterialTheme.colorScheme.error
+                                                                )
+                                                            },
+                                                            onClick = {
+                                                                menuExpanded = false
+                                                                pendingMemberAction = MemberActionType.REMOVE_AND_BLOCK_MEMBER to memberUi
+                                                            }
+                                                        )
                                                     }
                                                 }
                                             }
@@ -603,6 +615,8 @@ fun RoomInfoScreen(
                 "Demote from Admin?" to "Are you sure you want to remove Admin privileges from $memberName?"
             MemberActionType.REMOVE_MEMBER ->
                 "Remove from Group?" to "Are you sure you want to remove $memberName from this group?"
+            MemberActionType.REMOVE_AND_BLOCK_MEMBER ->
+                "Remove and Block?" to "Are you sure you want to remove and block $memberName from this group?"
         }
 
         AlertDialog(
@@ -620,12 +634,17 @@ fun RoomInfoScreen(
                                 viewModel.demoteFromAdmin(roomId, targetMember.member)
                             MemberActionType.REMOVE_MEMBER ->
                                 viewModel.removeMemberFromRoom(roomId, targetMember.member)
+                            MemberActionType.REMOVE_AND_BLOCK_MEMBER ->
+                                viewModel.removeAndBlockMemberFromRoom(roomId, targetMember.member)
                         }
                     }
                 ) {
                     Text(
                         text = "Proceed",
-                        color = if (actionType == MemberActionType.REMOVE_MEMBER) {
+                        color = if (
+                            actionType == MemberActionType.REMOVE_MEMBER ||
+                            actionType == MemberActionType.REMOVE_AND_BLOCK_MEMBER
+                        ) {
                             MaterialTheme.colorScheme.error
                         } else {
                             blue80
@@ -646,5 +665,6 @@ fun RoomInfoScreen(
 private enum class MemberActionType {
     PROMOTE_ADMIN,
     DEMOTE_ADMIN,
-    REMOVE_MEMBER
+    REMOVE_MEMBER,
+    REMOVE_AND_BLOCK_MEMBER
 }

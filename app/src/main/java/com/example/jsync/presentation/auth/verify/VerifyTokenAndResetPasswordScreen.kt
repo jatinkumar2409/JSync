@@ -1,12 +1,8 @@
 package com.example.jsync.presentation.auth.verify
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,12 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.LockReset
 import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.Password
@@ -45,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -183,28 +178,45 @@ private fun VerifyTokenAndResetPasswordContent(
                 textAlign = TextAlign.Center,
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
-            SixDigitTokenField(
-                token = uiState.token,
-                isError = uiState.tokenError != null,
-                enabled = !uiState.isSubmitting,
-                imeAction = if (isPasswordReset) ImeAction.Next else ImeAction.Done,
-                onTokenChanged = onTokenChanged,
-                onDone = {
-                    if (!isPasswordReset) onSubmitClick()
+            OutlinedTextField(
+                value = uiState.token,
+                onValueChange = onTokenChanged,
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Token") },
+                placeholder = { Text("Enter 6-digit verification token") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Key,
+                        contentDescription = null,
+                        tint = blue80,
+                    )
                 },
+                singleLine = true,
+                enabled = !uiState.isSubmitting,
+                isError = uiState.tokenError != null,
+                supportingText = if (uiState.tokenError != null) {
+                    { Text(uiState.tokenError) }
+                } else {
+                    null
+                },
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Text,
+                    imeAction = if (isPasswordReset) ImeAction.Next else ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (!isPasswordReset) onSubmitClick()
+                    },
+                ),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = blue80,
+                    focusedLabelColor = blue80,
+                    cursorColor = blue80,
+                ),
             )
-
-            if (uiState.tokenError != null) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = uiState.tokenError,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
-                )
-            }
 
             if (isPasswordReset) {
                 Spacer(modifier = Modifier.height(24.dp))
@@ -335,72 +347,6 @@ private fun PasswordInputField(
             focusedLabelColor = blue80,
             cursorColor = blue80,
         ),
-    )
-}
-
-@Composable
-private fun SixDigitTokenField(
-    token: String,
-    isError: Boolean,
-    enabled: Boolean,
-    imeAction: ImeAction,
-    onTokenChanged: (String) -> Unit,
-    onDone: () -> Unit,
-) {
-    BasicTextField(
-        value = token,
-        onValueChange = onTokenChanged,
-        enabled = enabled,
-        singleLine = true,
-        cursorBrush = SolidColor(blue80),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Number,
-            imeAction = imeAction,
-        ),
-        keyboardActions = KeyboardActions(
-            onDone = { onDone() },
-        ),
-        decorationBox = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(VerifyTokenUiState.TOKEN_LENGTH) { index ->
-                    val char = token.getOrNull(index)?.toString() ?: ""
-                    val isFocusedBox = token.length == index
-                    val borderColor = when {
-                        isError -> MaterialTheme.colorScheme.error
-                        isFocusedBox || char.isNotEmpty() -> blue80
-                        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    }
-                    val borderWidth = if (isFocusedBox || char.isNotEmpty()) 2.dp else 1.dp
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(56.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                shape = RoundedCornerShape(12.dp),
-                            )
-                            .border(
-                                width = borderWidth,
-                                color = borderColor,
-                                shape = RoundedCornerShape(12.dp),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = char,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-        },
     )
 }
 

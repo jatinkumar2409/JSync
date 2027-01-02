@@ -118,6 +118,12 @@ fun TaskDetailsScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        discussionViewModel.messageFlow.collect { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     TaskDetailsScreenContent(
         uiState = uiState,
         discussionState = discussionState,
@@ -132,7 +138,7 @@ fun TaskDetailsScreen(
         onStartEditingMessage = { discussionViewModel.startEditingMessage(it) },
         onDeleteDiscussionMessage = { discussionViewModel.deleteDiscussionMessage(it) },
         onReportDiscussionMessage = { msg ->
-            Toast.makeText(context, "Reported message: ${msg.id}", Toast.LENGTH_SHORT).show()
+            discussionViewModel.reportDiscussionMessage(msg)
         }
     )
 }

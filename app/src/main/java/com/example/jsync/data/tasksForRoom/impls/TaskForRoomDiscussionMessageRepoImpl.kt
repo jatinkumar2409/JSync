@@ -4,10 +4,12 @@ import android.util.Log
 import com.example.jsync.core.helpers.GetClient
 import com.example.jsync.core.helpers.RetryRequest
 import com.example.jsync.core.helpers.manageToken
+import com.example.jsync.data.models.ReportDiscussionMessageResponse
 import com.example.jsync.data.models.StaleTaskDiscussionMessageError
 import com.example.jsync.data.models.StaleTaskDiscussionMessageException
 import com.example.jsync.data.models.TaskForRoomDiscussionMessageDTO
 import com.example.jsync.domain.tasksForRoom.repos.TaskForRoomDiscussionMessageRepository
+import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.delete
 import io.ktor.client.request.header
@@ -18,6 +20,7 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.isSuccess
 import kotlinx.serialization.json.Json
 
@@ -26,9 +29,9 @@ class TaskForRoomDiscussionMessageRepoImpl(
 ) : TaskForRoomDiscussionMessageRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 50_000L,
-        requestTimeout = 50_000L,
-        socketTimeout = 50_000L
+        connectionTimeout = 70_000L,
+        requestTimeout = 70_000L,
+        socketTimeout = 70_000L
     )
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -108,6 +111,28 @@ class TaskForRoomDiscussionMessageRepoImpl(
         } catch (e: Exception) {
             val mapped = mapException(e, "Failed to delete discussion message")
             Log.e("TaskDiscussionMsgRepo", "Error deleting discussion message: ${mapped.message}", mapped)
+            Result.failure(mapped)
+        }
+    }
+
+    override suspend fun reportDiscussionMessage(messageId: String): Result<ReportDiscussionMessageResponse> {
+        val trimmedId = messageId.trim()
+        if (trimmedId.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Message ID cannot be empty."))
+        }
+        return try {
+            val token = manageToken.getAccessToken() ?: ""
+            val response = client.post("/report_discussion_message/${trimmedId.encodeURLPathPart()}") {
+                header("Authorization", "Bearer $token")
+            }
+            if (response.status.isSuccess()) {
+                Result.success(response.body<ReportDiscussionMessageResponse>())
+            } else {
+                Result.failure(RetryRequest.fromErrorResponse(response, "Failed to report discussion message"))
+            }
+        } catch (e: Exception) {
+            val mapped = RetryRequest.toRepoException(e, "Failed to report discussion message")
+            Log.e("TaskDiscussionMsgRepo", "Error reporting discussion message: ${mapped.message}", mapped)
             Result.failure(mapped)
         }
     }

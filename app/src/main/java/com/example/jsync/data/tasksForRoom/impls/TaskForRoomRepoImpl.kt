@@ -26,9 +26,9 @@ class TaskForRoomRepoImpl(
 ) : TaskForRoomRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 50_000L,
-        requestTimeout = 50_000L,
-        socketTimeout = 50_000L
+        connectionTimeout = 70_000L,
+        requestTimeout = 70_000L,
+        socketTimeout = 70_000L
     )
 
     override suspend fun addTaskForRoom(createTaskForRoomDTO: CreateTaskForRoomDTO): Result<Boolean> {

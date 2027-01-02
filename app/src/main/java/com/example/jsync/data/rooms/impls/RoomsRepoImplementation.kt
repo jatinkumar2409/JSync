@@ -30,9 +30,9 @@ class RoomsRepoImplementation(
 ) : RoomsRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 50_000L,
-        requestTimeout = 50_000L,
-        socketTimeout = 50_000L
+        connectionTimeout = 70_000L,
+        requestTimeout = 70_000L,
+        socketTimeout = 70_000L
     )
 
     override suspend fun getJoinedRooms(): Result<List<TaskRoomDTO>> {
@@ -214,6 +214,15 @@ class RoomsRepoImplementation(
     override suspend fun removeMemberFromRoom(roomId: String, memberId: String): Result<Boolean> =
         executeRoomAction("Failed to remove member from room") { token ->
             client.post("/remove_member_from_room") {
+                header("Authorization", "Bearer $token")
+                contentType(ContentType.Application.Json)
+                setBody(RoomMemberActionRequest(roomId = roomId, memberId = memberId))
+            }
+        }
+
+    override suspend fun removeMemberAndBlockFromRoom(roomId: String, memberId: String): Result<Boolean> =
+        executeRoomAction("Failed to remove and block member from room") { token ->
+            client.post("/remove_member_and_block_from_room") {
                 header("Authorization", "Bearer $token")
                 contentType(ContentType.Application.Json)
                 setBody(RoomMemberActionRequest(roomId = roomId, memberId = memberId))

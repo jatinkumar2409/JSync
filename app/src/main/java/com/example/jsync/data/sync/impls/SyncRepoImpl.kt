@@ -18,9 +18,9 @@ class SyncRepoImpl(
 ) : SyncRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 50_000L,
-        requestTimeout = 50_000L,
-        socketTimeout = 80_000L
+        connectionTimeout = 70_000L,
+        requestTimeout = 70_000L,
+        socketTimeout = 100_000L
     )
 
     override suspend fun syncData(sinceSeq: Long): Result<UnifiedSyncDataDTO> {

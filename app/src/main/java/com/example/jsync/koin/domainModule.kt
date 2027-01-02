@@ -108,6 +108,9 @@ val domainModule = module {
         com.example.jsync.domain.rooms.usecases.JoinMemberInRoomUseCase(get(), get())
     }
     single {
+        com.example.jsync.domain.rooms.usecases.RemoveAndBlockUserUseCase(get(), get())
+    }
+    single {
         com.example.jsync.domain.tasksForRoom.usecases.RetryTaskForRoomUseCase(get(), get(), get())
     }
     single {

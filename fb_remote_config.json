@@ -1,0 +1,26 @@
+{
+  "conditions": [],
+  "parameters": {
+    "isMaintenanceMode": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Blocks app usage with a maintenance mode dialog when true.",
+      "valueType": "BOOLEAN"
+    },
+    "isTemporarilyClosed": {
+      "defaultValue": {
+        "value": "false"
+      },
+      "description": "Blocks app usage with a temporarily closed dialog when true.",
+      "valueType": "BOOLEAN"
+    },
+    "minimumVersion": {
+      "defaultValue": {
+        "value": "1"
+      },
+      "description": "Minimum supported Android versionCode required to use the app.",
+      "valueType": "NUMBER"
+    }
+  }
+}

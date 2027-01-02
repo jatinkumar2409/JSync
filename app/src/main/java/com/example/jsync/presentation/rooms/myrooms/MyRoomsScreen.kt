@@ -1,5 +1,6 @@
 package com.example.jsync.presentation.rooms.myrooms
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +53,7 @@ import com.example.jsync.core.helpers.ui.LoadingScreen
 import com.example.jsync.core.helpers.ui.UnreadUpdatesBadge
 import com.example.jsync.data.models.TaskRoomDTO
 import com.example.jsync.data.models.uiStates.MyRoomUiModel
+import com.example.jsync.ui.theme.blue20
 import com.example.jsync.ui.theme.blue40
 import com.example.jsync.ui.theme.blue80
 import org.koin.androidx.compose.koinViewModel
@@ -205,19 +208,33 @@ private fun RoomItemCard(
 ) {
     val room = roomItem.room
     val isDisabled = room.isDeleted || roomItem.isRemoved
+    val contentColor = if (isDisabled) MaterialTheme.colorScheme.onSurface else Color.White
+    val secondaryContentColor = if (isDisabled) Color.Gray else Color.White.copy(alpha = 0.85f)
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = !isDisabled) { onClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
+            containerColor = if (isDisabled) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (isDisabled) {
+                        Modifier
+                    } else {
+                        Modifier.background(
+                            brush = Brush.linearGradient(
+                                colors = listOf(blue80, blue40, blue20)
+                            )
+                        )
+                    }
+                )
                 .padding(16.dp)
         ) {
             Row(
@@ -232,13 +249,14 @@ private fun RoomItemCard(
                     Icon(
                         imageVector = Icons.Default.Group,
                         contentDescription = "Room Icon",
-                        tint = if (isDisabled) MaterialTheme.colorScheme.error else blue80
+                        tint = if (isDisabled) MaterialTheme.colorScheme.error else Color.White
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = room.title.ifBlank { "Untitled Room" },
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -272,13 +290,13 @@ private fun RoomItemCard(
                 Text(
                     text = "Room ID: ${room.id}",
                     fontSize = 12.sp,
-                    color = Color.Gray
+                    color = secondaryContentColor
                 )
                 if (room.createdAt > 0L) {
                     Text(
                         text = timeHelper.formatDate(room.createdAt),
                         fontSize = 12.sp,
-                        color = Color.Gray
+                        color = secondaryContentColor
                     )
                 }
             }

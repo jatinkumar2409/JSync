@@ -19,13 +19,14 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.utils.io.printStack
 
 class EmailVerificationRepoImpl : EmailVerificationRepository {
 
     private val client = GetClient.getClient(
-        connectionTimeout = 35_000L,
-        requestTimeout = 32_000L,
-        socketTimeout = 32_000L,
+        connectionTimeout = 90_000L,
+        requestTimeout = 70_000L,
+        socketTimeout = 70_000L,
     )
 
     override suspend fun sendVerification(
@@ -65,7 +66,11 @@ class EmailVerificationRepoImpl : EmailVerificationRepository {
                     )
                 }
             },
-            onFailure = { Result.failure(it) },
+            onFailure = {
+                Log.e(TAG , it.message.toString())
+                it.printStack()
+                Result.failure(it)
+                },
         )
     }
 

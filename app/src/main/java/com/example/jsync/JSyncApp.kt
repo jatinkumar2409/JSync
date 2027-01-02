@@ -3,6 +3,7 @@ package com.example.jsync
 import android.app.Application
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.example.jsync.core.helpers.RemoteConfigManager
 import com.example.jsync.koin.dataModule
 import com.example.jsync.koin.domainModule
 import com.example.jsync.koin.helperModule
@@ -23,10 +24,11 @@ class JSyncApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        startKoin {
+        val koinApp = startKoin {
             androidContext(this@JSyncApp)
             workManagerFactory()
             modules(dataModule, helperModule, domainModule, presentationModule)
         }
+        koinApp.koin.get<RemoteConfigManager>().initialize()
     }
 }

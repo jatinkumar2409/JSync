@@ -66,7 +66,7 @@ val presentationModule = module {
     }
     viewModel {
         com.example.jsync.presentation.rooms.roomInfo.RoomInfoViewModel(
-            get(), get(), get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
     viewModel {
@@ -91,7 +91,7 @@ val presentationModule = module {
     }
     viewModel {
         com.example.jsync.presentation.tasks.taskDetails.TaskDiscussionViewModel(
-            get(), get(), get(), get(), get(), get(), get()
+            get(), get(), get(), get(), get(), get(), get(), get()
         )
     }
 }

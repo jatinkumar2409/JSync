@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -24,6 +27,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.example.jsync.core.helpers.AgentSource
 import com.example.jsync.core.helpers.NetworkObserver
+import com.example.jsync.core.helpers.RemoteConfigManager
 import com.example.jsync.core.helpers.manageToken
 import com.example.jsync.core.helpers.prefDatastore
 import com.example.jsync.domain.model.ModelRepository
@@ -48,6 +52,7 @@ import com.example.jsync.presentation.auth.getEmailForPasswordReset.GetEmailForP
 import com.example.jsync.presentation.auth.mainAuth.AuthScreen
 import com.example.jsync.presentation.auth.mainAuth.AuthScreenViewModel
 import com.example.jsync.presentation.auth.verify.VerifyTokenAndResetPasswordScreen
+import com.example.jsync.presentation.components.AppStatusDialogs
 import com.example.jsync.presentation.home.HomeScreen
 import com.example.jsync.presentation.home.HomeViewModel
 import com.example.jsync.presentation.model.ModelDownloaderScreen
@@ -79,6 +84,14 @@ class MainActivity : ComponentActivity(){
             val networkObserver = koinInject<NetworkObserver>()
             val syncDataUC = koinInject<SyncDataUseCase>()
             val dataStore = koinInject<prefDatastore>()
+            val remoteConfigManager = koinInject<RemoteConfigManager>()
+            val remoteConfigState by remoteConfigManager.configState.collectAsStateWithLifecycle()
+            val currentVersionCode = remember {
+                runCatching {
+                    val packageInfo = packageManager.getPackageInfo(packageName, 0)
+                    PackageInfoCompat.getLongVersionCode(packageInfo)
+                }.getOrDefault(1L)
+            }
 
             LaunchedEffect(Unit) {
                 try {
@@ -347,6 +360,11 @@ class MainActivity : ComponentActivity(){
                             }
                         }
                     )
+
+                AppStatusDialogs(
+                    remoteConfigState = remoteConfigState,
+                    currentVersionCode = currentVersionCode
+                )
             }
         }
     }

@@ -7,6 +7,7 @@ import com.example.jsync.core.helpers.ModelDownloader
 import com.example.jsync.core.helpers.NetworkObserver
 import com.example.jsync.core.helpers.NotificationHelper
 import com.example.jsync.core.helpers.PermissionHelper
+import com.example.jsync.core.helpers.RemoteConfigManager
 import com.example.jsync.core.helpers.SyncSchedular
 import com.example.jsync.core.helpers.SyncWorkerForTasks
 import com.example.jsync.core.helpers.TemporaryAuthState
@@ -83,6 +84,9 @@ val helperModule = module {
     }
     single {
         FirebaseHelper(get(), get())
+    }
+    single {
+        RemoteConfigManager(get())
     }
     single {
         PermissionHelper()
